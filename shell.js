@@ -38,7 +38,10 @@
       return Math.round(PW * s + bz);
     }
     function admin(w) {
-      var clip = $("#sxAdmClip"), logical = narrow ? w : Math.max(1024, w), s = w / logical, h = clip.clientHeight || (availH - 20);
+      var clip = $("#sxAdmClip"), abz = narrow ? 0 : 16;
+      clip.classList.toggle("sx-screen", !narrow);
+      w = Math.max(200, w - abz);
+      var logical = narrow ? w : Math.max(1024, w), s = w / logical, h = clip.clientHeight || (availH - 20 - abz);
       var f = $("#fAdmin"); f.style.width = logical + "px"; f.style.height = Math.round(h / s) + "px"; f.style.transform = "scale(" + s + ")";
     }
     if (eff === "both") {

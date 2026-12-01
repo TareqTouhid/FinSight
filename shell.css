@@ -61,6 +61,10 @@ body.sx{display:flex;flex-direction:column;background:var(--canvas);color:var(--
 .sx-adm .sx-clip{box-shadow:0 1px 2px rgba(20,23,20,.06)}
 .sx-bezel{flex:none;border:8px solid #20261f;border-radius:36px;background:#20261f;box-shadow:0 8px 24px rgba(20,23,20,.18)}
 .sx-bezel iframe{border-radius:26px}
+/* admin dashboard: a desktop monitor frame that matches the phone bezel */
+.sx-adm .sx-clip.sx-screen{box-sizing:border-box;border:8px solid #20261f;border-radius:20px;background:#20261f;box-shadow:0 8px 24px rgba(20,23,20,.18)}
+.sx-adm .sx-clip.sx-screen iframe{border-radius:12px}
+.sx-adm .sx-clip.sx-screen::before{content:"";position:absolute;left:50%;top:-5px;width:.375rem;height:.375rem;margin-left:-.1875rem;border-radius:var(--r999);background:#4a524a;z-index:2}
 .sx-clip iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--canvas)}
 body[data-view="admin"] .sx-phn,body[data-view="farmer"] .sx-adm{display:none}
 body[data-view="farmer"] .sx-views{align-items:flex-start}
