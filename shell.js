@@ -82,9 +82,12 @@
   function renderPanel() {
     var p = pond(), st = Core.status(p); Core.flush();
     $("#sxClock").textContent = hh(Core.now());
+    var live = Core.live();
     $("#sxPlayLbl").textContent = Core.running() ? "Pause" : "Play";
-    $$("#sxSpeed button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.rate === Core.rateName())); });
-    $("#sxClockNote").textContent = Core.running() ? "Live tick on. Oxygen is lowest near dawn." : "Paused. Press Play for the live tick.";
+    $$("#sxMode button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.mode === "live") === live)); });
+    $("#sxTz").textContent = live ? "Dhaka time · live" : "Demo time · manual";
+    $$("#sxSpeed button").forEach(function (b) { b.setAttribute("aria-pressed", String(!live && b.dataset.rate === Core.rateName())); });
+    $("#sxClockNote").textContent = live ? "Following the real clock in Bangladesh (Asia/Dhaka, UTC+6). Any speed, jump or pause control switches to Manual." : (Core.running() ? "Manual clock running. Oxygen is lowest near dawn." : "Paused. Press Play to continue.");
     var chips = chip(st.state);
     if (st.state !== st.water && st.water !== "normal") chips += chip(st.water, "Last known: " + ST[st.water]);
     if (st.batt < 20) chips += chip("device", "Battery " + st.batt + "%");
@@ -123,6 +126,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.dataset.scen) { Core.scenario(Core.sel(), t.dataset.scen); return; }
+    if (t.dataset.mode) { Core.setLive(t.dataset.mode === "live"); return; }
     if (t.dataset.rate) { Core.setRate(t.dataset.rate); return; }
     if (t.dataset.jump) { Core.jumpTo(+t.dataset.jump); return; }
     if (t.dataset.adv) { Core.advance(+t.dataset.adv); return; }

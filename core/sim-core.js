@@ -22,8 +22,24 @@
   function r1(x) { return Math.round(x * 10) / 10; }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
   function cosd(h, peak) { return Math.cos(2 * Math.PI * (h - peak) / 24); }
+  /* Bangladesh time. Uses Intl with an explicit zone, so it never depends on the viewer's own time zone.
+     Returns minutes since 00:00 in Dhaka (fractional) and a day number (days since 1970-01-01, Dhaka calendar). */
+  var dhakaFmt = null;
+  function dhaka() {
+    try {
+      if (!dhakaFmt) dhakaFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      var n = Date.now(), o = {};
+      dhakaFmt.formatToParts(new Date(n)).forEach(function (x) { o[x.type] = +x.value; });
+      return { min: ((o.hour % 24) * 60 + o.minute) + (o.second + (n % 1000) / 1000) / 60, day: Math.floor(Date.UTC(o.year, o.month - 1, o.day) / 86400000) };
+    } catch (e) {                                       // no Intl time zone support: fall back to a fixed UTC+6 offset (Bangladesh has no DST)
+      var t = Date.now() + 6 * 3600000;
+      return { min: (t % 86400000) / 60000, day: Math.floor(t / 86400000) };
+    }
+  }
   function fresh() {
-    return { v: 1, rev: 0, anchor: { real: Date.now(), sim: T0 }, running: true, rate: RATES.slow, log: [], acks: {}, incAcks: {},
+    var d = dhaka();
+    // New visitors start in Live (Dhaka time) mode. State saved by older versions has no "live" field and stays Manual.
+    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], acks: {}, incAcks: {},
       since: {}, msgs: [], reads: {}, sel: "PD-103", ui: { theme: null, lang: null }, resets: 0 };
   }
   function load() {
@@ -34,6 +50,7 @@
   function post(kind) { try { bc && bc.postMessage({ from: me, kind: kind, rev: S.rev }); } catch (e) {} }
   function emit(kind) { wcache = null; for (var i = 0; i < subs.length; i++) { try { subs[i](kind); } catch (e) { if (g.console) console.error(e); } } }
   function compute() {
+    if (S.live === true) return dhaka().min;
     var a = S.anchor, raw = S.running ? a.sim + (Date.now() - a.real) / 1000 * S.rate : a.sim;
     return raw;
   }
@@ -44,6 +61,17 @@
     return false;
   }
   function wrapIfNeeded() {
+    if (S.live === true) {                              // Live mode: the day rolls over at Dhaka midnight
+      var d = dhaka().day;
+      if (S.liveDay == null) { S.liveDay = d; return false; }
+      if (d !== S.liveDay) {
+        var n0 = d - S.liveDay; S.liveDay = d;
+        if (n0 > 0) shift(-DAY * n0);
+        S.rev++; save(); post("state");
+        return true;
+      }
+      return false;
+    }
     var raw = compute();
     if (raw >= DAY) {
       var n = Math.floor(raw / DAY);
@@ -251,7 +279,7 @@
   function resetAll() {
     var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1;
     S = fresh(); S.ui = ui; S.sel = sel; S.resets = rs; S.rev = Math.floor(Date.now() / 1000);
-    cur = T0; wcache = null; save(); post("reset"); emit("reset");
+    cur = Math.floor(compute()); wcache = null; save(); post("reset"); emit("reset");
   }
 
   /* ---------- acknowledgements ---------- */
@@ -281,20 +309,41 @@
   function markRead(id) { if (S.reads[id] != null) return; mutate(function () { S.reads[id] = cur; }); }
 
   /* ---------- clock ---------- */
-  function setClockState(fn) { mutate(function () { var n = compute(); S.anchor = { real: Date.now(), sim: n }; fn(); S.anchor.real = Date.now(); }, "clock"); }
+  /* any manual clock control leaves Live mode: the clock freezes at the current Dhaka time and then does what was asked */
+  function leaveLive() { if (S.live === true) { S.live = false; S.running = true; } }
+  function setClockState(fn) { mutate(function () { var n = compute(); S.anchor = { real: Date.now(), sim: n }; leaveLive(); fn(); S.anchor.real = Date.now(); }, "clock"); }
+  /* entering Live can move the clock back; nothing recorded may sit in the future, so clamp every stored time to "now" */
+  function clampTo(now) {
+    function c(o, k) { if (o[k] != null && o[k] > now) o[k] = now; }
+    S.log.forEach(function (e) { c(e, "t0"); c(e, "t"); });
+    Object.keys(S.acks).forEach(function (k) { c(S.acks[k], "at"); });
+    Object.keys(S.incAcks).forEach(function (k) { c(S.incAcks[k], "at"); });
+    Object.keys(S.since).forEach(function (k) { c(S.since[k], "t"); });
+    S.msgs.forEach(function (m) { c(m, "at"); });
+    Object.keys(S.reads).forEach(function (k) { c(S.reads, k); });
+    wcache = null;
+  }
+  function setLive(on) {
+    mutate(function () {
+      if (on) { if (S.live === true) return; var d = dhaka(); S.live = true; S.liveDay = d.day; clampTo(d.min); }
+      else if (S.live === true) { S.anchor = { real: Date.now(), sim: compute() }; leaveLive(); }
+    }, "clock");
+  }
   function play() { setClockState(function () { S.running = true; }); }
   function pause() { setClockState(function () { S.running = false; }); }
   function setRate(name) { setClockState(function () { S.rate = RATES[name] || S.rate; }); }
   function jumpTo(minOfDay) {
     mutate(function () {
       var n = compute(), target = minOfDay <= n ? minOfDay + DAY : minOfDay;
+      leaveLive();
       S.anchor = { real: Date.now(), sim: target };
       wrapIfNeeded();
     }, "clock");
   }
   function advance(mins) {
-    mutate(function () { S.anchor = { real: Date.now(), sim: compute() + mins }; wrapIfNeeded(); }, "clock");
+    mutate(function () { var n = compute(); leaveLive(); S.anchor = { real: Date.now(), sim: n + mins }; wrapIfNeeded(); }, "clock");
   }
+  function isLive() { return S.live === true; }
   function rateName() { for (var k in RATES) if (RATES[k] === S.rate) return k; return "slow"; }
 
   /* ---------- ui (theme and language shared by the panel and both apps) ---------- */
@@ -325,7 +374,8 @@
   g.FinSightCore = {
     T0: T0, DAY: DAY, STEP: STEP, RATES: RATES,
     init: init, startTicker: startTicker, subscribe: function (fn) { subs.push(fn); }, flush: flush,
-    now: function () { return cur; }, running: function () { return S.running; }, rate: function () { return S.rate; }, rateName: rateName, sig: function () { return S.rev + ":" + cur; },
+    now: function () { return cur; }, running: function () { return S.live === true || S.running; }, rate: function () { return S.rate; }, rateName: rateName, sig: function () { return S.rev + ":" + cur; },
+    live: isLive, setLive: setLive, dhakaMinutes: function () { return dhaka().min; },
     play: play, pause: pause, setRate: setRate, jumpTo: jumpTo, advance: advance,
     reading: reading, baseReading: baseReading, lastGrid: lastGrid, hubSeen: hubSeen, hubBatt: hubBatt, tamperOf: tamperOf, obsTime: obsTime,
     waterOf: waterOf, stateOf: stateOf, status: status, phOK: phOK,

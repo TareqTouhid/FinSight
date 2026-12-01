@@ -29,7 +29,8 @@
     <div class="sx-scroll">
       <section class="sx-card" aria-labelledby="hClock">
         <h2 id="hClock">Demo clock</h2>
-        <div class="sx-clockrow"><output class="sx-clock" id="sxClock" aria-live="off">05:10</output><button type="button" class="btn btn-primary" id="sxPlay"><span id="sxPlayLbl">Pause</span></button></div>
+        <div class="sx-seg full" role="group" aria-label="Clock mode" id="sxMode"><button type="button" data-mode="live">Live · Dhaka</button><button type="button" data-mode="manual">Manual</button></div>
+        <div class="sx-clockrow"><div class="sx-clockbox"><output class="sx-clock" id="sxClock" aria-live="off">05:10</output><span class="sx-tz" id="sxTz">Dhaka time</span></div><button type="button" class="btn btn-primary" id="sxPlay"><span id="sxPlayLbl">Pause</span></button></div>
         <div class="sx-seg full" role="group" aria-label="Clock speed" id="sxSpeed"><button type="button" data-rate="slow">Slow</button><button type="button" data-rate="normal">Normal</button><button type="button" data-rate="fast">Fast</button></div>
         <div class="sx-row"><button type="button" class="btn sm" data-jump="310">Dawn 05:10</button><button type="button" class="btn sm" data-jump="840">Day 14:00</button><button type="button" class="btn sm" data-adv="60">+1 hour</button></div>
         <p class="sx-note" id="sxClockNote">Oxygen is lowest around dawn. The simulated day repeats after 24:00.</p>

@@ -24,6 +24,8 @@ body.sx{display:flex;flex-direction:column;background:var(--canvas);color:var(--
 .sx-row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
 .sx-card select{width:100%;min-height:var(--h-md);border:var(--bw) solid var(--border-control);border-radius:var(--r8);background-color:var(--field-bg);color:var(--text);font:var(--type-input);padding-left:var(--sp-3)}
 .sx-clockrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.sx-clockrow{margin-top:var(--sp-3)}.sx-clockbox{display:flex;flex-direction:column}
+.sx-tz{font:var(--type-caption);color:var(--text-2)}
 .sx-clock{font:600 var(--fs-32)/var(--lh-32) var(--font);font-variant-numeric:tabular-nums;color:var(--heading)}
 .sx-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
 .sx-grid .btn{min-height:var(--h-md);padding:0 var(--sp-2);justify-content:flex-start;border-width:var(--bw);font:var(--type-button)}

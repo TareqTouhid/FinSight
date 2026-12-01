@@ -713,7 +713,7 @@ function fmtMsg(m){var rd=Core.readAt(m.id)!=null?m.pids.filter(function(x){retu
  sc=m.scope==="all"?"All 50 ponds":m.scope==="district"?"District: "+m.district:"Pond "+m.pond+(pd?" ("+pd.district+")":"");
  return {id:m.id,d:m.at<0?-1:0,t:m.type,when:(m.at<0?"Yesterday ":"Today ")+hh(m.at),who:"Admin",scope:sc,n:m.n,text:m.text,sms:"queued "+m.n+"/"+m.n,inapp:rd+"/"+m.n+" read",voice:m.type==="Warning"?"calls queued":"—",reply:""}}
 function syncMsgs(){var cm=Core.msgs(),o=[];for(var i=cm.length-1;i>=0;i--)o.push(fmtMsg(cm[i]));D.MESSAGES=o.concat(MSG0)}
-function clockTxt(){return "Demo clock "+hh(minutes)}
+function clockTxt(){return (Core.live()?"Dhaka time ":"Demo clock ")+hh(minutes)}
 function tick(kind){minutes=Core.now();syncMsgs();evalAll();$("#clock").textContent=clockTxt();
  if(kind!=="tick"){ackToast();render();if(drawerId)renderDrawer();return}
  if(AM.btn)return;
