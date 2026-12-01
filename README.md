@@ -2,7 +2,7 @@
 
 One static site that runs the FinSight admin dashboard and the FinSight farmer app on the same synthetic data.
 
-- `index.html`, `shell.js`, `shell.css`: the simulator page (control panel, side by side view, mobile tabs).
+- `index.html`, `shell.js`, `shell.css`: the simulator page (side by side view, mobile tabs). The controls are a floating panel opened from **Show controls** in the top bar (closed by default, Esc closes it), so the two apps use the full width. The current clock time is always shown in the top bar. On phones the controls are their own tab.
 - `core/sim-core.js`: the shared core. Demo clock (Live Dhaka time or Manual; play, pause, speed), scenario log, the reading formula, the status rules (Critical, Warning, Watch, Device issue, Offline), acknowledgements, admin messages and read receipts. State lives in localStorage and is announced with BroadcastChannel, so tabs and iframes stay in step.
 - `data/data.js`: the single shared data set (50 invented ponds, species and thresholds, messages, history). Both apps load it.
 - `admin/`: the admin dashboard (from ccda/dashboard), patched to read the core.

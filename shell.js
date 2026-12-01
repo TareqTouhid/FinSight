@@ -6,8 +6,8 @@
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var FARM = ["PD-103", "PD-142"];
   var ST = { normal: "Within range", watch: "Watch", warning: "Warning", critical: "Critical", device: "Device issue", offline: "Offline" };
-  var view = "both", panelOpen = window.innerWidth >= 1500, dragging = false, narrow = false;
-  try { var v0 = sessionStorage.getItem("sx-view"); if (v0) view = v0; var p0 = sessionStorage.getItem("sx-panel"); if (p0) panelOpen = p0 === "1"; } catch (e) {}
+  var view = "both", panelOpen = false, dragging = false, narrow = false;
+  try { var v0 = sessionStorage.getItem("sx-view"); if (v0) view = v0; } catch (e) {}
   function hh(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function pond() { return Core.pond(Core.sel()); }
@@ -81,11 +81,11 @@
   function fmtV(k, v) { var u = SL.filter(function (s) { return s[0] === k; })[0][2]; return (k === "ec" ? Math.round(v) : (+v).toFixed(1)) + (u ? " " + u : ""); }
   function renderPanel() {
     var p = pond(), st = Core.status(p); Core.flush();
-    $("#sxClock").textContent = hh(Core.now());
+    $("#sxClock").textContent = hh(Core.now()); $("#sxNow").textContent = hh(Core.now());
     var live = Core.live();
     $("#sxPlayLbl").textContent = Core.running() ? "Pause" : "Play";
     $$("#sxMode button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.mode === "live") === live)); });
-    $("#sxTz").textContent = live ? "Dhaka time · live" : "Demo time · manual";
+    $("#sxNowLbl").textContent = live ? "Dhaka" : "Demo"; $("#sxTz").textContent = live ? "Dhaka time · live" : "Demo time · manual";
     $$("#sxSpeed button").forEach(function (b) { b.setAttribute("aria-pressed", String(!live && b.dataset.rate === Core.rateName())); });
     $("#sxClockNote").textContent = live ? "Following the real clock in Bangladesh (Asia/Dhaka, UTC+6). Any speed, jump or pause control switches to Manual." : (Core.running() ? "Manual clock running. Oxygen is lowest near dawn." : "Paused. Press Play to continue.");
     var chips = chip(st.state);
@@ -154,6 +154,7 @@
   $("#sxSliders").addEventListener("pointerdown", function () { dragging = true; });
   document.addEventListener("pointerup", function () { dragging = false; });
   window.addEventListener("resize", function () { layout(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && panelOpen && !narrow) { panelOpen = false; layout(); $("#sxPanelBtn").focus(); } });
 
   var tAgree = null;
   function refresh() { renderPanel(); clearTimeout(tAgree); tAgree = setTimeout(renderAgree, 250); }
