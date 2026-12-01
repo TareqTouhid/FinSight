@@ -16,7 +16,7 @@ One static site that runs the FinSight admin dashboard and the FinSight farmer a
 ## Demo clock
 - **Live · Dhaka (default for new visitors).** The time of day is the real current time in Bangladesh (`Asia/Dhaka`, UTC+6, read with `Intl.DateTimeFormat`, so it does not depend on the viewer's time zone) and advances in real time. The shell shows it with a "Dhaka time" label. Scenarios apply at "now" as usual. The day rolls over at Dhaka midnight. The calendar date in the two apps stays the fixed demo date (26 Nov 2026 is day 0); only the time of day follows the real clock.
 - **Manual.** The previous behaviour: play / pause, speed Slow / Normal / Fast, Dawn 05:10, Day 14:00 and +1 hour. Choose Manual, or press any of those controls while Live: the clock stays at the current Dhaka time and continues manually from there. Choosing Live again snaps back to Dhaka time and clamps anything recorded later than that to "now".
-- State is the `live` flag (plus `liveDay`) in the existing `finsight-sim-v1` record. State saved by an older version has no `live` field and stays in Manual, so nothing changes for returning visitors until they press Live. "Reset the whole demo" starts a fresh state, which is Live.
+- State is the `live` flag (plus `liveDay`) in the existing `finsight-sim-v1` record. Every new visit (new tab or reload in a new tab) opens in Live, including for returning visitors whose saved state was Manual; Manual only lasts for the browser tab where it was chosen. "Reset the whole demo" starts a fresh state, which is Live.
 
 ## Run locally
 `python3 -m http.server` in this folder, then open http://localhost:8000/. No build step.

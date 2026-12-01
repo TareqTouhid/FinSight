@@ -126,6 +126,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.dataset.scen) { Core.scenario(Core.sel(), t.dataset.scen); return; }
+    if (t.dataset.mode || t.dataset.rate || t.dataset.jump || t.dataset.adv || t.id === "sxPlay") { try { if (t.dataset.mode === "live") sessionStorage.removeItem("sx-manual"); else sessionStorage.setItem("sx-manual", "1"); } catch (x) {} }
     if (t.dataset.mode) { Core.setLive(t.dataset.mode === "live"); return; }
     if (t.dataset.rate) { Core.setRate(t.dataset.rate); return; }
     if (t.dataset.jump) { Core.jumpTo(+t.dataset.jump); return; }
@@ -171,6 +172,8 @@
     $("#sxThemeLbl").textContent = t === "dark" ? "Light" : "Dark";
     $$(".sx-seg [data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === (u.lang || "en"))); });
   }
+  /* every new visit opens on the real Bangladesh time; Manual only lasts for the tab where it was chosen */
+  try { if (!sessionStorage.getItem("sx-manual") && !Core.live()) Core.setLive(true); } catch (e) { if (!Core.live()) Core.setLive(true); }
   buildPondSelect(); buildSliders(); applyUI(); layout(); renderPanel();
   Core.startTicker(1000);
   setInterval(renderAgree, 2000);
