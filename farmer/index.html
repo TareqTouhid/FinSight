@@ -179,7 +179,7 @@ main:focus,h1:focus{outline:none}
 .inbox .cnt{position:absolute;top:-.25rem;right:-.25rem;min-width:1.25rem;height:1.25rem;padding:0 var(--sp-1);border-radius:var(--r-badge);background:var(--primary);color:var(--on-primary);font-size:var(--fs-12);font-weight:600;display:grid;place-items:center;line-height:1}
 .ph{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--page-m);background:var(--canvas-top);min-height:3.5rem}
 .ph h1{flex:1;min-width:0;overflow-wrap:anywhere}
-.back{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-1);min-height:var(--hit);min-width:var(--hit);padding:0 var(--sp-3) 0 var(--sp-2);border-radius:var(--r-btn);background:var(--card);box-shadow:var(--elev-1);border:0;color:var(--text);text-decoration:none;font-size:var(--fs-14);line-height:var(--lh-14);font-weight:500;flex:none}
+.back{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-1);min-height:var(--hit);min-width:var(--hit);padding:0;border-radius:var(--r-btn);background:transparent;box-shadow:var(--elev-0);border:0;color:var(--text);text-decoration:none;font-size:var(--fs-14);line-height:var(--lh-14);font-weight:500;flex:none}
 .back:hover{background:var(--metric)}
 
 /* ---------- buttons, controls ---------- */
@@ -240,7 +240,7 @@ label.f{display:grid;gap:var(--sp-1);font-size:var(--fs-14);line-height:var(--lh
 
 /* ---------- Home ---------- */
 .home-h{display:flex;align-items:center;gap:var(--sp-3);padding-top:var(--sp-1)}
-.home-h .count{display:inline-grid;place-items:center;min-width:1.75rem;height:1.75rem;padding:0 var(--sp-2);border-radius:var(--r-badge);background:var(--card);box-shadow:var(--elev-1);color:var(--text);font-size:var(--fs-14);font-weight:600;line-height:1}
+.home-h .count{display:inline-block;background:none;box-shadow:none;padding:0;color:var(--text-2);font-size:var(--fs-20);font-weight:500;line-height:1}
 .pond{display:grid;gap:var(--card-gap);color:inherit;text-decoration:none}
 a.pond:hover{background:var(--card)}
 a.pond:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
@@ -872,7 +872,7 @@ function sumLine(e){var a=e.issues.map(chipName),h=offUnits(e),d=devUnits(e);
  if(d.length)a.push(L("যন্ত্র পরীক্ষা করুন","Check monitoring device"));
  if(e.recovering&&e.recovering.length&&!e.issues.length)a.push(L("মাপ সীমায় ফিরেছে, নিশ্চিত করা হচ্ছে","Readings are back in range; confirming"));
  if(a.length)return a.join(" · ");
- return e.stale?L("সর্বশেষ জানা: যাচাই করা মাপ সীমার মধ্যে","Last known: checked readings within range"):L("যাচাই করা মাপ সীমার মধ্যে","Checked readings within range")}
+ return e.stale?L("সর্বশেষ: সব ঠিক","Last known: all good"):L("সব ঠিক আছে","All good")}
 /* ---------- tiles ---------- */
 function issueOf(e,k){for(var i=0;i<e.issues.length;i++)if(e.issues[i].k===k)return e.issues[i];return null}
 function flagOf(it){if(!it)return null;
@@ -913,7 +913,7 @@ function pondCard(e){var p=e.p;
 function openCount(){var n=0;P.forEach(function(p){n+=EVAL[p.id].open.length});return n}
 function unread(){var MS=msgList().filter(function(m){return !readMsgs[m.id]&&Core.readAt(m.id)==null});return MS.length}
 function viewHome(){var list=sortedEvals();
- return '<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count">'+N(list.length)+'</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
+ return '<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
 /* ---------- series, charts ---------- */
 var RANGES={"24h":{h:24,bucket:15,en:"Last 24 hours",bn:"গত ২৪ ঘণ্টা",sb:"২৪ ঘ",se:"24 h"},"7d":{h:168,bucket:60,en:"Last 7 days",bn:"গত ৭ দিন",sb:"৭ দি",se:"7 d"},"30d":{h:720,bucket:240,en:"Last 30 days",bn:"গত ৩০ দিন",sb:"৩০ দি",se:"30 d"}};
 Object.keys(RANGES).forEach(function(k){RANGES[k].k=k});
@@ -1016,7 +1016,7 @@ function histCard(e,ds,k){var rows=ds.raw.slice(-10).reverse(),h='',prevT=null,t
   if(nxt&&x.t-nxt.t>30)h+='<tr><td class="nd" colspan="5"><i class="dotf dot-offline" aria-hidden="true"></i>'+esc(L("মাপ আসেনি "+hm(nxt.t)+"–"+hm(x.t),"No readings "+hh(nxt.t)+"–"+hh(x.t)))+'</td></tr>'});
  var csv=csvFor(e,ds),fn="finsight-"+e.p.id+"-"+k+"-simulated.csv";
  return '<section class="sec" aria-labelledby="hist-h"><div class="sec-h"><h2 id="hist-h">'+L("মাপের তালিকা","Reading history")+'</h2></div><div class="card">'+
-  '<table class="hist"><caption class="sr">'+esc(L("সময় অনুযায়ী সিমুলেটেড মাপ, নতুন আগে","Simulated readings by time, newest first"))+'</caption><thead><tr><th scope="col">'+L("সময়","Time")+'</th><th scope="col">'+L("অক্সি.","O₂")+'</th><th scope="col">pH</th><th scope="col">°C</th><th scope="col">µS</th></tr></thead><tbody>'+h+'</tbody></table>'+
+  '<table class="hist"><caption class="sr">'+esc(L("নতুন আগে","Newest first"))+'</caption><thead><tr><th scope="col">'+L("সময়","Time")+'</th><th scope="col">'+L("অক্সি.","O₂")+'</th><th scope="col">pH</th><th scope="col">°C</th><th scope="col">µS</th></tr></thead><tbody>'+h+'</tbody></table>'+
   '<p class="cap">'+L("ফোঁটার রং সেই সময়ের পানির অবস্থা। এককগুলো: অক্সিজেন mg/L, তাপমাত্রা °C, EC µS/cm।","The dot shows the water status at that time. Units: oxygen mg/L, temperature °C, EC µS/cm.")+'</p>'+
   '<a class="btn" download="'+fn+'" href="data:text/csv;charset=utf-8,'+encodeURIComponent("﻿"+csv)+'">'+ic("download")+L("CSV এক্সপোর্ট (সিমুলেটেড)","Export CSV (simulated)")+'</a></div></section>'}
 function kpiOf(ds,k){var v=vals(ds,k);if(!v.length)return null;var lx=ds.raw[ds.raw.length-1];return {avg:avgOf(ds,k),last:v[v.length-1],lt:lx.t,lr:lx.r,min:Math.min.apply(0,v),max:Math.max.apply(0,v),n:v.length}}
@@ -1032,7 +1032,7 @@ function latestState(k,q,e){if(!q)return null;var pr=SIM.profile(e.p,q.lt),ok={s
 function outCount(ds,k,e){var n=0;ds.raw.forEach(function(x){var lv=levelsOf(x.r,SIM.profile(e.p,x.t)),m=k==="do"?lv["do"]||0:k==="ph"?Math.max(lv["ph:low"]||0,lv["ph:high"]||0):Math.max(lv["t:high"]||0,lv["t:low"]||0);if(k==="do"?m>=2:m>=1)n++});return n}
 function avgLabel(){return {"24h":L("২৪ ঘণ্টার গড়","24-hour average"),"7d":L("৭ দিনের গড়","7-day average"),"30d":L("৩০ দিনের গড়","30-day average")}[range]}
 /* an average never stands in for "normal": say how long the period was outside range */
-function avgNote(k,ds,e,q){if(!q||k==="ec")return "";var n=outCount(ds,k,e);if(!n)return "";
+function avgNote(k,ds,e,q){return ""; /* removed: too much text on Data */ if(!q||k==="ec")return "";var n=outCount(ds,k,e);if(!n)return "";
  return L("গড়ে সীমার বাইরের "+fmtAge(n*15)+" ধরা আছে। গড় দেখে এখনকার অবস্থা বোঝা যায় না।","Average includes "+fmtAge(n*15)+" outside range. It does not show current conditions.")}
 function kTile(k,ds,e){var q=kpiOf(ds,k),pr=e.pr,fs=latestState(k,q,e),multi=e.p.nodes.length>1,note=avgNote(k,ds,e,q),
  lim=k==="ph"?L("সীমা ","Limit ")+N(pr.phLo)+"–"+N(pr.phHi):k==="t"?(pr.t?L("প্রজাতির সীমা ","Species range ")+N(pr.t[0])+"–"+N(pr.t[1])+" °C":L("প্রজাতিগুলোর মিলিত সীমা নেই","The stocked species share no range")):L("EC পানির অবস্থা বদলায় না।","EC does not change the water status."),
@@ -1047,7 +1047,7 @@ function viewData(id){var e=EVAL[id]||EVAL[P[0].id],ds=dataSeries(e,range),R=RAN
  var seg='<div class="seg" role="group" aria-label="'+esc(L("সময়কাল","Period"))+'">'+Object.keys(RANGES).map(function(x){return '<button class="btn" type="button" data-range="'+x+'" aria-label="'+esc(RANGES[x]["s"+(lang==="bn"?"b":"e")]+", "+RANGES[x][lang])+'" aria-pressed="'+(x===range)+'">'+esc(RANGES[x]["s"+(lang==="bn"?"b":"e")])+'</button>'}).join("")+'</div>';
  var h='<section class="sec" aria-labelledby="scope-h"><h2 class="sr" id="scope-h">'+L("কোন তথ্য দেখানো হচ্ছে","What is shown")+'</h2><div class="slim"><label class="sr" for="selpond">'+L("পুকুর","Pond")+'</label><span class="select-wrap"><select id="selpond">'+P.map(function(x){return '<option value="'+x.id+'"'+(x.id===e.p.id?' selected':'')+'>'+esc(pondName(x))+' · '+x.id+'</option>'}).join("")+'</select>'+ic("chev","s20")+'</span>'+seg+'</div>'+
   '<div class="row wrap simrow"><span class="chip plain">'+esc(L("সিমুলেটেড ডেটা","Simulated data"))+'</span><span class="chip plain" data-hubnote="1">'+esc(L("হাবের মাপ","Hub readings"))+'</span><span class="cap">'+esc(ageShort(e))+'</span></div>'+
-  (e.p.nodes.length>1?'<p class="cap" data-hubnote="2">'+esc(L("চার্ট ও গড় শুধু হাবের মাপ থেকে; স্যাটেলাইটের মাপ আঁকা হয় না। পুকুরের অবস্থা সব ইউনিট ধরে ঠিক হয়।","Charts and averages use the hub only; satellite readings are not plotted. The pond status uses every unit."))+'</p>':'')+'</section>';
+  '</section>';
  var fsd=latestState("do",q,e),dnote=avgNote("do",ds,e,q);
  h+='<section class="kpi" aria-labelledby="kpi-l" data-kpi="do" data-avg="'+(q?q.avg:"")+'" data-latest="'+(q?q.last:"")+'" data-state="'+(fsd&&fsd.sev?fsd.sev:"none")+'"><div class="kl"><span id="kpi-l">'+L("সর্বশেষ অক্সিজেন","Latest oxygen")+'</span>'+frChip(e)+'</div>'+
   '<div class="kv1">'+(q?fv("do",q.last):'—')+'<small>mg/L</small></div>'+
@@ -1104,12 +1104,12 @@ function infoCard(e){var p=e.p,mx=mixes(p).filter(function(x){return x.role==="m
 function histItem(inc,e){var sev=incSev(inc),r=respText(inc),sub=incDetail(inc,e);
  return '<li class="hist-i" data-id="'+esc(inc.id)+'" data-returned="'+(inc.returnedAt==null?"":inc.returnedAt)+'" data-confirmed="'+(inc.confirmedAt==null?"":inc.confirmedAt)+'"><span class="t"><i class="dotf d-'+({critical:"crit",warning:"warn",watch:"watch",device:"dev",offline:"off",recovering:"off"}[sev])+'" aria-hidden="true"></i> '+esc(incName(inc))+'</span>'+
   '<span class="life">'+esc(lifeText(inc))+(sub?' · '+esc(sub):'')+'</span>'+
-  '<span class="life">'+esc(r||L("কোনো সাড়া রেকর্ড নেই","No response recorded"))+'</span></li>'}
+  '<span class="life">'+esc(r||"")+'</span></li>'}
 function historyCard(e){var done=e.incs.filter(function(i){return !i.active}),major=done.filter(function(i){return i.kind==="device"||i.peak>=2}),minor=done.filter(function(i){return i.kind==="water"&&i.peak<2}),shown=major.slice(0,5),rest=major.slice(5),key="hx-"+e.p.id;
  var h='<div class="card">';
  h+=shown.length?'<ul class="list">'+shown.map(function(i){return histItem(i,e)}).join("")+'</ul>':'<p class="sm">'+esc(L("৩০ দিনে কোনো সতর্কতা বা যন্ত্রের ঘটনা নেই।","No warnings or device events in 30 days."))+'</p>';
  if(rest.length||minor.length)h+='<details class="exp" data-d="'+key+'"'+(OPEN[key]?' open':'')+'><summary><span>'+esc(L("আরও দেখুন","Show more"))+'</span><span class="sumr"><span class="cap">'+N(rest.length+minor.length)+'</span>'+ic("chev","s16 chv")+'</span></summary><ul class="list">'+rest.concat(minor).sort(function(a,b){return b.start-a.start}).map(function(i){return histItem(i,e)}).join("")+'</ul></details>';
- return h+'<p class="cap">'+esc(L("সিমুলেটেড ইতিহাস: ঘটনাগুলো ডেমো মডেল থেকে তৈরি। আপনার সাড়া শুধু এই ফোনে জমা থাকে।","Simulated history generated by the demo model. Your responses are stored on this phone only."))+'</p></div>'}
+ return h+'<p class="cap">'+esc("")+'</p></div>'}
 function unitTemps(e){var t=e.temps.filter(function(x){return !x.last});if(t.length<2)return '';return '<p class="cap">'+esc(L("তাপমাত্রা ইউনিট অনুযায়ী: ","Temperature by unit: ")+t.map(function(x){return (x.role==="hub"?L("হাব","Hub"):x.u)+" "+fv("t",x.t)+" °C"}).join(" · "))+'</p>'}
 function ecExplain(e){var key="ec-"+e.p.id;
  return '<details class="exp" data-d="'+key+'"'+(OPEN[key]?' open':'')+'><summary><span>'+esc(L("EC ও ইউনিটগুলো কীভাবে ধরা হয়","About EC and how units are combined"))+'</span><span class="sumr">'+ic("chev","s16 chv")+'</span></summary><div class="list">'+
@@ -1151,8 +1151,8 @@ function lifecycle(inc,e){var rows=[[inc.start,L("খোলা হয়েছ�
  rows.sort(function(x,y){return x[0]-y[0]});
  return '<ol class="tl">'+rows.map(function(r){return '<li><span class="t">'+esc(when(r[0]))+'</span> '+esc(r[1])+'</li>'}).join("")+'</ol>'}
 function incDesc(inc,e){if(inc.kind==="water"){if(inc.recovering)return incDetail(inc,e);var k=inc.key,lv=inc.active?inc.lvNow:inc.peak;
-  if(k==="do")return lv===3?L("সীমার অনেক নিচে","Far below expected range"):lv===2?L("প্রত্যাশিত সীমার নিচে","Below expected range"):L("সীমার কাছে","Near the limit");
-  return k==="ph:high"||k==="t:high"?L("প্রত্যাশিত সীমার উপরে","Above expected range"):L("প্রত্যাশিত সীমার নিচে","Below expected range")}
+  if(k==="do")return lv===3?L("সীমার অনেক নিচে","Far below expected range"):lv===2?L("সীমার নিচে","Below range"):L("সীমার কাছে","Near the limit");
+  return k==="ph:high"||k==="t:high"?L("সীমার উপরে","Above range"):L("সীমার নিচে","Below range")}
  return incDetail(inc,e)||""}
 function respBtns(inc,p){var a=ackOf(inc);return '<div class="acts" role="group" aria-label="'+esc(L("এই ঘটনায় আপনার সাড়া","Your response to this incident"))+'">'+
  [["handling",RESP.handling[lang],"check"],["caretaker",L("তত্ত্বাবধায়ককে ফোন (প্রিভিউ): ","Call caretaker (preview): ")+person(p.caretaker),"msg"],["sensor",RESP.sensor[lang],"wrench"]].map(function(x,i){return '<button class="btn start'+(i===0?' pri':'')+'" type="button" data-ack-inc="'+esc(inc.id)+'" data-resp="'+x[0]+'" aria-pressed="'+!!(a&&a.k===x[0])+'">'+ic(x[2])+esc(x[1])+'</button>'}).join("")+'</div>'}
@@ -1160,10 +1160,10 @@ function alertRow(inc,e){var a=ackOf(inc),sev=incSev(inc),key="al-"+inc.id,act=t
  return '<li><details class="exp" data-d="'+key+'"'+(OPEN[key]?' open':'')+'><summary><span class="at2"><i class="dotf d-'+SEVDOT[sev]+'" aria-hidden="true"></i><b>'+esc(incName(inc))+'</b> · '+esc(line)+'</span>'+ic("chev","s16 chv")+'</summary><div class="list">'+
   (inc.recovering?'<p class="sm">'+esc(recoverText(inc))+'</p>':'<p class="do" lang="'+lang+'">'+esc(act)+'</p>')+
   '<p class="cap">'+esc(L(when(inc.start)+" থেকে · "+pondName(e.p)+" · "+inc.id,"Since "+when(inc.start)+" · "+pondName(e.p)+" · "+inc.id))+'</p>'+
-  '<p class="cap">'+esc(a?L("আপনার সাড়া: ","Your response: ")+respName(a.k)+" · "+when(a.at):esc2?L("আপনার সাড়ার পর পরিস্থিতি বেড়েছে। আবার “দেখেছি” চাপুন।","Worsened since your response; acknowledge again."):L("এখনও দেখেননি","Not acknowledged yet"))+'</p>'+respBtns(inc,e.p)+
+  '<p class="cap">'+esc(a?L("আপনার সাড়া: ","Your response: ")+respName(a.k)+" · "+when(a.at):esc2?L("আরও খারাপ। আবার “দেখেছি” চাপুন।","Worse. Acknowledge again."):L("দেখা হয়নি","Not seen yet"))+'</p>'+respBtns(inc,e.p)+
   '<div class="w"><span class="lg">'+L("ঘটনার সময়রেখা","Timeline")+' · '+esc(inc.id)+'</span>'+lifecycle(inc,e)+'</div>'+
   '<div class="w"><span class="lg">'+L("কারিগরি ব্যাখ্যা","Technical explanation")+'</span><span>'+esc(inc.kind==="water"?(e.issues.filter(function(it){return it.k===inc.key.split(":")[0]}).map(function(it){return issueText(it,e)}).join("; ")||incName(inc)):incName(inc)+(det?" · "+det:""))+'</span><span class="cap">'+esc(inc.kind==="water"?checkedLine(e):L("যন্ত্র সমস্যায় থাকলেও পানির সতর্কতা আলাদাভাবে চলে।","A device issue is separate from any water alert."))+'</span></div>'+
-  '<div class="w"><span class="lg">'+L("কীভাবে পাঠানো হয়","How it is delivered")+'</span><span>'+L("আসল সিস্টেমে যাবে: ","A live system would send: ")+esc(channels(inc))+'</span><span class="cap"><b>'+L("সিমুলেটেড প্রিভিউ: কিছু পাঠানো হয়নি, কোনো সার্ভারে যায়নি।","Simulated preview: nothing is sent and nothing reaches a server.")+'</b></span></div>'+
+  '<div class="w"><span class="lg">'+L("কীভাবে","How")+'</span><span>'+L("যাবে: ","Would send: ")+esc(channels(inc))+'</span><span class="cap"><b>'+L("ডেমো: কিছু পাঠানো হয় না।","Demo: nothing is sent.")+'</b></span></div>'+
   '<div class="w"><span class="lg">বাংলা</span><span lang="bn">'+esc(smsText(e,inc,"bn"))+'</span></div><div class="w"><span class="lg">English</span><span lang="en">'+esc(smsText(e,inc,"en"))+'</span></div>'+
   '</div></details></li>'}
 function alertGroup(e){var o=sortOpen(e),n=o.length;
@@ -1177,7 +1177,7 @@ function viewAlerts(flt){var past=[],groups="",n=0,evs=sortedEvals().filter(func
  var h='<section class="sec" aria-labelledby="a1"><div class="sec-h"><h2 id="a1">'+esc(L(N(n)+" টি চলমান সমস্যা",n+(n===1?" active incident":" active incidents")))+'</h2><span class="tag">'+L("সিমুলেটেড প্রিভিউ","Simulated preview")+'</span></div>';
  if(fp)h+='<div class="fbar"><span class="chip plain">'+esc(L("শুধু "+pondName(fp),"Showing "+pondName(fp)+" only"))+'</span><a class="btn" href="#/alerts">'+esc(L("সব দেখান","Show all"))+'</a></div>';
  h+=groups||'<div class="empty">'+ic("check","s28")+'<p>'+esc(fp?L(pondName(fp)+"-এ এখন কোনো চলমান সমস্যা নেই।","No active incidents for "+pondName(fp)+"."):L("এখন কোনো চলমান সমস্যা নেই। যাচাই করা মাপ সীমার মধ্যে এবং যন্ত্র ঠিক আছে।","No active incidents. Checked readings are within range and the devices are working."))+'</p></div>';
- h+='</section><section class="sec" aria-labelledby="a2"><div class="sec-h"><h2 id="a2">'+L("আগের সমস্যা","Earlier incidents")+'</h2><span class="tag">'+L("সিমুলেটেড","Simulated")+'</span></div><div class="card"><ul class="list">'+(past.length?past.slice(0,fp?6:8).map(function(x){return '<li class="hist-i"><span class="t">'+esc(pondName(x.e.p))+' · '+esc(incName(x.i))+'</span><span class="life">'+esc(lifeText(x.i))+'</span><span class="life">'+esc(respText(x.i)||L("কোনো সাড়া রেকর্ড নেই","No response recorded"))+'</span></li>'}).join(""):'<li class="sm">'+esc(L("৩০ দিনে কোনো আগের সমস্যা নেই।","No earlier incidents in 30 days."))+'</li>')+'</ul><p class="cap">'+L("ডেমো মডেল থেকে তৈরি ইতিহাস। আসল ইতিহাস সংযোগের পর আসবে।","History generated by the demo model. Real history will appear once the system is connected.")+'</p></div></section>';
+ h+='</section><section class="sec" aria-labelledby="a2"><div class="sec-h"><h2 id="a2">'+L("আগের সমস্যা","Earlier incidents")+'</h2><span class="tag">'+L("সিমুলেটেড","Simulated")+'</span></div><div class="card"><ul class="list">'+(past.length?past.slice(0,fp?6:8).map(function(x){return '<li class="hist-i"><span class="t">'+esc(pondName(x.e.p))+' · '+esc(incName(x.i))+'</span><span class="life">'+esc(lifeText(x.i))+'</span><span class="life">'+esc(respText(x.i)||"")+'</span></li>'}).join(""):'<li class="sm">'+esc(L("৩০ দিনে কোনো আগের সমস্যা নেই।","No earlier incidents in 30 days."))+'</li>')+'</ul><p class="cap">'+L("ডেমো মডেল থেকে তৈরি ইতিহাস। আসল ইতিহাস সংযোগের পর আসবে।","History generated by the demo model. Real history will appear once the system is connected.")+'</p></div></section>';
  return h}
 /* ---------- Messages ---------- */
 var MSGS0=[
@@ -1229,12 +1229,12 @@ function viewSettings(){
   '<div class="rw"><span class="rt" id="lt">'+L("ভাষা","Language")+'</span><div class="seg" role="group" aria-labelledby="lt"><button class="btn" type="button" data-lang="bn" aria-pressed="'+(lang==="bn")+'" lang="bn">বাংলা</button><button class="btn" type="button" data-lang="en" aria-pressed="'+(lang==="en")+'">English</button></div></div>'+
   '<div class="rw"><span class="rt" id="tt">'+L("রং","Theme")+'</span><div class="seg" role="group" aria-labelledby="tt">'+[["light",L("হালকা","Light")],["dark",L("গাঢ়","Dark")]].map(function(x){return '<button class="btn" type="button" data-theme-set="'+x[0]+'" aria-pressed="'+(theme===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div></div></section>';
  h+='<section class="grp" aria-labelledby="g2"><h2 id="g2">'+L("বিজ্ঞপ্তি","Notifications")+'</h2><div class="rows">'+
-  '<div class="rw"><p class="rs" id="lockmsg">'+ic("lock","s14")+' '+L("জরুরি সতর্কতা সবসময় এসএমএস ও ফোন কলে আসবে। এটি বন্ধ করা যায় না।","Critical alerts always come by SMS and voice call. They cannot be switched off.")+'</p></div>'+
+  '<div class="rw"><p class="rs" id="lockmsg">'+ic("lock","s14")+' '+L("জরুরি সতর্কতা বন্ধ করা যায় না।","Critical alerts cannot be turned off.")+'</p></div>'+
   nrowS(chip("critical"),L("অক্সিজেন খুব কম","Oxygen very low"),sw("",L("অ্যাপ","App"),true,true)+sw("",L("এসএমএস","SMS"),true,true)+sw("",L("ভয়েস কল","Voice call"),true,true)+'<span class="lock">'+L("সব সময় চালু","Always on")+'</span>')+
   nrowS(chip("warning"),L("অক্সিজেন কম, বা pH সীমার বাইরে","Oxygen low, or pH out of range"),sw("warnApp",L("অ্যাপ","App"),prefs.warnApp)+sw("warnSms",L("এসএমএস","SMS"),prefs.warnSms))+
   nrowS(chip("watch"),L("অক্সিজেন কমের কাছাকাছি","Oxygen close to low"),sw("watchApp",L("অ্যাপ","App"),prefs.watchApp)+sw("watchSms",L("এসএমএস","SMS"),prefs.watchSms))+
   nrowS(chip("device"),L("যন্ত্র সরেছে, ব্যাটারি কম, বা ডেটা আসছে না","A unit moved, battery low, or no data"),sw("",L("এসএমএস","SMS"),true,true)+'<span class="lock">'+L("সব সময় চালু","Always on")+'</span>')+
-  '<div class="rw"><p class="rs">'+L("প্রিভিউ: আপনার পছন্দ শুধু এই ফোনে থাকে। কোনো সত্যিকারের এসএমএস, কল বা অ্যাপ বার্তা যায় না।","Simulated preview. Your choices stay on this phone. No real SMS, call or app alert is sent.")+'</p></div></div></section>';
+  '<div class="rw"><p class="rs">'+L("ডেমো: কিছু পাঠানো হয় না।","Demo: nothing is sent.")+'</p></div></div></section>';
  var stats=[["critical",L("অক্সিজেন খুব কম। এখনই ব্যবস্থা নিন।","Oxygen is very low. Act now.")],["warning",L("অক্সিজেন কম, বা pH সীমার বাইরে।","Oxygen is low, or pH is out of range.")],["watch",L("অক্সিজেন কমের কাছাকাছি।","Oxygen is close to low.")],
   ["recovering",L("মাপ সীমায় ফিরেছে, কিন্তু সমস্যাটি এখনও খোলা। টানা "+N(CONFIRM_N)+"টি স্বাভাবিক মাপ (প্রায় ১ ঘণ্টা) না আসা পর্যন্ত এটি চলমান সমস্যার তালিকায় থাকে ও “দেখেছি” চাপা যায়। এটি সবুজ নয়, শুধু রেখা-ঘেরা ব্যাজ। ৩০ মিনিটের বেশি ডেটা না এলে নিশ্চিতকরণ থেমে যায়, ডেটা ফিরলে শূন্য থেকে শুরু হয়। পুরোনো ডেটা দিয়ে স্বাভাবিক অবস্থা কখনো নিশ্চিত হয় না।","Readings are back in range, but the problem is still open. It stays under Active incidents until "+CONFIRM_N+" normal readings in a row (about 1 hour) confirm it, and you can still acknowledge it. It has a plain outlined badge, never green. If no data arrives for over 30 minutes, confirming pauses and starts again from zero when data returns. Old data never confirms recovery.")],
   ["normal",L("অক্সিজেন ও pH সীমার মধ্যে। তাপমাত্রা ও EC-র কোনো সতর্ক সীমা নেই, তাই অবস্থা বদলায় না। পুরোনো ডেটা “সর্বশেষ জানা” হিসেবে দেখানো হয়, কখনো শুধু সবুজ নয়।","Oxygen and pH are within range. Temperature and EC have no alert level, so they do not change the status. Old data is shown as “Last known”, never plain green.")],
@@ -1264,9 +1264,9 @@ function pageHeader(r){var back="#/home";
  if(r.name==="data"&&prevRoute&&prevRoute.name==="pond"&&prevRoute.a===r.a)back="#/pond/"+r.a;
  if(r.name==="alerts"&&prevRoute&&prevRoute.name==="pond")back="#/pond/"+prevRoute.a;
  if(r.name==="alerts"&&r.a&&EVAL[r.a]&&(!prevRoute||prevRoute.name!=="home"&&prevRoute.name!=="settings"))back="#/pond/"+r.a;
- return '<header class="ph" id="hdr"><a class="back" href="'+back+'" aria-label="'+esc(L("ফিরে যান","Back"))+'">'+ic("back")+'<span>'+L("ফিরে যান","Back")+'</span></a><h1 id="h1" tabindex="-1">'+esc(TITLES[r.name][lang])+'</h1></header>'}
+ return '<header class="ph" id="hdr"><a class="back" href="'+back+'" aria-label="'+esc(L("ফিরে যান","Back"))+'">'+ic("back")+'</a><h1 id="h1" tabindex="-1">'+esc(TITLES[r.name][lang])+'</h1></header>'}
 function homeHeader(){var un=unread();return '<header class="top" id="hdr"><img class="avatar-img" src="'+window.FS_IMG.avatar+'" alt=""><div class="who"><span class="cap">'+L("স্বাগতম","Welcome")+'</span><b>'+esc(person(D.owner))+'</b></div>'+
- '<a class="inbox" href="#/messages" aria-label="'+esc(L("বার্তা","Messages")+(un?", "+N(un)+L(" টি অপঠিত"," unread"):""))+'">'+ic("msg","s24")+(un?'<span class="cnt" aria-hidden="true">'+N(un)+'</span>':'')+'</a>'+
+ '<a class="inbox quiet" href="#/messages" aria-label="'+esc(L("বার্তা","Messages")+(un?", "+N(un)+L(" টি অপঠিত"," unread"):""))+'">'+ic("msg","s24")+(un?'<span class="cnt" aria-hidden="true">'+N(un)+'</span>':'')+'</a>'+
  '<a class="inbox quiet" href="#/alerts" aria-label="'+esc(L("সতর্কবার্তা","Alerts")+(openCount()?", "+N(openCount())+L(" টি চলমান সমস্যা"," active incidents"):""))+'">'+ic("bell","s24")+(openCount()?'<span class="cnt" aria-hidden="true">'+N(openCount())+'</span>':'')+'</a>'+
  '<a class="logo-btn" href="#/settings" aria-label="'+esc(L("সেটিংস","Settings"))+'"><img class="logo-l" src="'+window.FS_IMG.logoL+'" alt=""><img class="logo-d" src="'+window.FS_IMG.logoD+'" alt=""></a></header>'}
 function applyTheme(){var t=theme==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):theme;document.documentElement.dataset.theme=t;
