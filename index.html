@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinSight Simulator</title>
+<meta name="description" content="A connected demo of the FinSight admin dashboard and farmer app, driven by one shared set of synthetic pond data.">
+<link rel="icon" type="image/png" sizes="32x32" href="admin/assets/finsight-favicon-32.png"><link rel="apple-touch-icon" href="admin/assets/finsight-apple-touch.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+<link rel="stylesheet" href="admin/styles.css">
+<link rel="stylesheet" href="shell.css">
+<script>try{var u=JSON.parse(localStorage.getItem("finsight-sim-v1")||"{}").ui||{},t=u.theme;if(t==="auto"||!t)t=(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="sx">
+<a class="skip" href="#stage">Skip to the simulator</a>
+<header class="sx-top">
+  <img class="sx-logo" src="admin/assets/finsight-logo-symbol-96.png" alt="" width="36" height="35">
+  <div class="sx-title"><h1>FinSight Simulator</h1><span class="sx-sub">Admin dashboard and farmer app on one shared data set</span></div>
+  <span class="sx-demo" title="Every pond, person, phone number and reading here is invented.">Demo · synthetic data</span>
+  <span class="sx-grow"></span>
+  <button type="button" class="btn btn-ghost sm" id="sxPanelBtn" aria-controls="sxPanel" aria-expanded="true"><span id="sxPanelLbl">Controls</span></button>
+  <div class="sx-seg" role="group" aria-label="Language of the farmer app"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="bn" aria-pressed="false" lang="bn">বাংলা</button></div>
+  <button type="button" class="btn btn-ghost sm" id="sxTheme" aria-label="Switch between light and dark"><span id="sxThemeLbl">Dark</span></button>
+</header>
+
+<div class="sx-body">
+  <aside class="sx-panel" id="sxPanel" aria-label="Simulator controls">
+    <div class="sx-scroll">
+      <section class="sx-card" aria-labelledby="hClock">
+        <h2 id="hClock">Demo clock</h2>
+        <div class="sx-clockrow"><output class="sx-clock" id="sxClock" aria-live="off">05:10</output><button type="button" class="btn btn-primary" id="sxPlay"><span id="sxPlayLbl">Pause</span></button></div>
+        <div class="sx-seg full" role="group" aria-label="Clock speed" id="sxSpeed"><button type="button" data-rate="slow">Slow</button><button type="button" data-rate="normal">Normal</button><button type="button" data-rate="fast">Fast</button></div>
+        <div class="sx-row"><button type="button" class="btn sm" data-jump="310">Dawn 05:10</button><button type="button" class="btn sm" data-jump="840">Day 14:00</button><button type="button" class="btn sm" data-adv="60">+1 hour</button></div>
+        <p class="sx-note" id="sxClockNote">Oxygen is lowest around dawn. The simulated day repeats after 24:00.</p>
+      </section>
+
+      <section class="sx-card" aria-labelledby="hPond">
+        <h2 id="hPond">Pond</h2>
+        <label class="sx-lbl" for="sxPond">Choose a pond to change</label>
+        <select id="sxPond"></select>
+        <div class="sx-live" id="sxLive" aria-live="polite"></div>
+        <div class="sx-row"><button type="button" class="btn sm" id="sxShowAdmin">Show in admin</button><button type="button" class="btn sm" id="sxShowFarmer">Show in farmer app</button></div>
+      </section>
+
+      <section class="sx-card" aria-labelledby="hScen">
+        <h2 id="hScen">Scenarios</h2>
+        <p class="sx-note">Each one changes the selected pond now. Both apps update together.</p>
+        <div class="sx-grid" id="sxScen">
+          <button type="button" class="btn sx-crit" data-scen="critical">Oxygen crash</button>
+          <button type="button" class="btn sx-warn" data-scen="warning">Low oxygen</button>
+          <button type="button" class="btn sx-watch" data-scen="watch">Oxygen falling</button>
+          <button type="button" class="btn sx-warn" data-scen="ph">pH out of range</button>
+          <button type="button" class="btn sx-off" data-scen="offline">Hub goes offline</button>
+          <button type="button" class="btn sx-ok" data-scen="online">Hub reconnects</button>
+          <button type="button" class="btn sx-dev" data-scen="battery">Battery low</button>
+          <button type="button" class="btn sx-dev" data-scen="tamper">Hub opened</button>
+          <button type="button" class="btn sx-ok" data-scen="normal">Recovery</button>
+          <button type="button" class="btn sx-ok" data-scen="deviceok">Device OK</button>
+        </div>
+        <div class="sx-row"><button type="button" class="btn sm" data-scen="recover">Back to the normal daily cycle</button><button type="button" class="btn sm" id="sxResetPond">Clear this pond</button></div>
+      </section>
+
+      <section class="sx-card" aria-labelledby="hMan">
+        <h2 id="hMan">Set readings</h2>
+        <p class="sx-note" id="sxLimits"></p>
+        <div class="sx-sl" id="sxSliders"></div>
+      </section>
+
+      <section class="sx-card" aria-labelledby="hMsg">
+        <h2 id="hMsg">Messages and acknowledgement</h2>
+        <p class="sx-note">In the admin app open <b>Messages</b>, write to a pond and send. The farmer app receives it. Acknowledge an alert in either app and the other shows it.</p>
+        <div class="sx-row"><button type="button" class="btn sm" id="sxSendMsg">Send a test message to the owner</button></div>
+        <p class="sx-note" id="sxAckNote"></p>
+      </section>
+
+      <section class="sx-card" aria-labelledby="hAgree">
+        <h2 id="hAgree">Do both apps agree?</h2>
+        <div id="sxAgree" class="sx-agree" aria-live="polite"></div>
+        <p class="sx-note">Both read the same rules from one shared core. The farmer app shows ponds PD-103 and PD-142 (owner Monir Bepari).</p>
+      </section>
+
+      <section class="sx-card">
+        <details class="sx-how"><summary>How this works</summary>
+          <ul>
+            <li><b>One data set.</b> 50 invented ponds, species limits, readings, devices and messages live in one shared file. Both apps load it.</li>
+            <li><b>One set of rules.</b> Critical, Warning, Watch, Device issue and Offline are computed by the same code in both apps.</li>
+            <li><b>Shared state.</b> Scenarios, the clock, acknowledgements and messages are saved in this browser and sent between tabs, so you can also open the two apps in separate tabs.</li>
+            <li><b>Nothing is sent.</b> No SMS, call or network request carries pond data. Everything stays in your browser.</li>
+          </ul>
+        </details>
+        <div class="sx-row"><a class="btn sm" href="admin/index.html" target="_blank" rel="noopener">Admin in a new tab</a><a class="btn sm" href="farmer/index.html" target="_blank" rel="noopener">Farmer app in a new tab</a></div>
+        <div class="sx-row"><button type="button" class="btn sm btn-danger" id="sxReset">Reset the whole demo</button></div>
+        <p class="sx-note">Demo with synthetic data. Species limits and guidance are drafts pending review by BFRI and fisheries officers.</p>
+      </section>
+    </div>
+  </aside>
+
+  <main class="sx-stage" id="stage" tabindex="-1">
+    <div class="sx-tabs" role="tablist" aria-label="View">
+      <button type="button" role="tab" data-view="controls" class="sx-ctab">Controls</button>
+      <button type="button" role="tab" data-view="both" aria-selected="true">Side by side</button>
+      <button type="button" role="tab" data-view="admin">Admin</button>
+      <button type="button" role="tab" data-view="farmer">Farmer app</button>
+    </div>
+    <div class="sx-views" id="sxViews">
+      <div class="sx-adm" id="sxAdm"><div class="sx-cap">Admin dashboard</div><div class="sx-clip" id="sxAdmClip"><iframe id="fAdmin" title="FinSight admin dashboard" src="admin/index.html"></iframe></div></div>
+      <div class="sx-phn" id="sxPhn"><div class="sx-cap">Farmer app</div><div class="sx-clip sx-bezel" id="sxPhnClip"><iframe id="fFarmer" title="FinSight farmer app" src="farmer/index.html"></iframe></div></div>
+    </div>
+  </main>
+</div>
+<script src="data/data.js"></script>
+<script src="core/sim-core.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

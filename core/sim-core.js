@@ -1,0 +1,340 @@
+/* FinSight simulator core. Shared by the admin dashboard, the farmer app and the simulator control panel.
+   Everything here is synthetic demo logic. Nothing is sent anywhere.
+
+   What it owns (one copy, used by every page):
+   - the demo clock (play / pause / speed), kept as an anchor so every page agrees without a leader;
+   - the scenario log (append-only: oxygen / pH changes, hub silent / back, battery, tamper) in the same
+     entry format the farmer app already used for its own preview tools;
+   - the reading formula and the STATUS RULES (admin rules), so both apps compute the same status;
+   - acknowledgements, "since when" for each status, admin messages and read receipts.
+   State is kept in localStorage and announced with BroadcastChannel (plus the storage event as a fallback),
+   so two tabs, or the two iframes of the simulator page, stay in step. Times are minutes since 00:00 of the demo day;
+   when the clock passes 24:00 the day repeats and every stored time shifts back by one day. */
+(function (g) {
+  "use strict";
+  var KEY = "finsight-sim-v1", CHN = "finsight-sim-v1";
+  var DAY = 1440, STEP = 15, T0 = 310;               // demo day starts at dawn, 05:10, when oxygen is lowest
+  var RATES = { slow: 0.5, normal: 2, fast: 10 };      // simulated minutes per real second
+  var PG = null, B = {}, byId = {};
+  var S = null, cur = T0, subs = [], bc = null, me = Math.random().toString(36).slice(2), wcache = null;
+
+  /* ---------- helpers ---------- */
+  function r1(x) { return Math.round(x * 10) / 10; }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function cosd(h, peak) { return Math.cos(2 * Math.PI * (h - peak) / 24); }
+  function fresh() {
+    return { v: 1, rev: 0, anchor: { real: Date.now(), sim: T0 }, running: true, rate: RATES.slow, log: [], acks: {}, incAcks: {},
+      since: {}, msgs: [], reads: {}, sel: "PD-103", ui: { theme: null, lang: null }, resets: 0 };
+  }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) return s; } catch (e) {}
+    return null;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function post(kind) { try { bc && bc.postMessage({ from: me, kind: kind, rev: S.rev }); } catch (e) {} }
+  function emit(kind) { wcache = null; for (var i = 0; i < subs.length; i++) { try { subs[i](kind); } catch (e) { if (g.console) console.error(e); } } }
+  function compute() {
+    var a = S.anchor, raw = S.running ? a.sim + (Date.now() - a.real) / 1000 * S.rate : a.sim;
+    return raw;
+  }
+  /* reload from storage if another page wrote newer state */
+  function sync() {
+    var s = load();
+    if (s && s.rev > S.rev) { S = s; wcache = null; return true; }
+    return false;
+  }
+  function wrapIfNeeded() {
+    var raw = compute();
+    if (raw >= DAY) {
+      var n = Math.floor(raw / DAY);
+      S.anchor = { real: Date.now(), sim: raw - n * DAY };
+      shift(-DAY * n);
+      S.rev++; save(); post("state");
+      return true;
+    }
+    return false;
+  }
+  function shift(d) {
+    S.log.forEach(function (e) { if (e.t0 != null) e.t0 += d; if (e.t != null) e.t += d; });
+    Object.keys(S.acks).forEach(function (k) { S.acks[k].at += d; });
+    Object.keys(S.incAcks).forEach(function (k) { S.incAcks[k].at += d; });
+    Object.keys(S.since).forEach(function (k) { S.since[k].t += d; });
+    S.msgs.forEach(function (m) { m.at += d; });
+    Object.keys(S.reads).forEach(function (k) { S.reads[k] += d; });
+  }
+  function refresh() {
+    sync();
+    wrapIfNeeded();
+    var n = Math.floor(compute());
+    var changed = n !== cur;
+    cur = n;
+    return changed;
+  }
+  function mutate(fn, kind) {
+    sync(); wrapIfNeeded();
+    cur = Math.floor(compute());
+    fn();
+    cur = Math.floor(compute());
+    S.rev++; save(); post(kind || "state"); emit(kind || "state");
+  }
+
+  /* ---------- scenario definitions that belong to the data (not to one app) ---------- */
+  // PD-103: pH rose after yesterday 13:30 and stayed high; earlier episodes are the simulated history both apps show.
+  var PHFROM = { "PD-103": -DAY + 13 * 60 + 30 };
+  // PD-103's oxygen has been sliding for about two days: before that it sat about 2.0 mg/L higher (so the 30-day history is not one long alert)
+  var TREND = { "PD-103": 2.0 };
+  var EPS = {
+    "PD-103": [{ a: -6 * DAY + 255, b: -6 * DAY + 370, d: { "do": -4.2 } }, { a: -11 * DAY + 900, b: -11 * DAY + 1060, d: { ph: 1.35 } }, { a: -19 * DAY + 270, b: -19 * DAY + 360, d: { "do": -2.6 } }],
+    "PD-142": [{ a: -4 * DAY + 270, b: -4 * DAY + 340, d: { "do": -2.4 } }, { a: -9 * DAY + 840, b: -9 * DAY + 990, d: { ph: 1.1 } }]
+  };
+
+  /* ---------- readings (one formula for both apps) ---------- */
+  function baseReading(p, t) {
+    var h = t / 60, j = Math.sin(t * 0.9 + p.idx * 3.1) * 0.06, ps = p.phShift || 0, pf = PHFROM[p.id];
+    if (ps && pf != null) ps = ps * clamp((t - (pf - 60)) / 120, 0, 1);
+    var tr = (TREND[p.id] || 0) * clamp((-t / DAY - 1) / 2, 0, 1);
+    var o = { "do": p.doBase + p.doAmp * cosd(h, 17) + j + tr, ph: p.pHbase + .45 * cosd(h, 16) + ps, t: p.tBase + 1.8 * cosd(h, 15), ec: p.ecBase + j * 80 };
+    (EPS[p.id] || []).forEach(function (ep) {
+      if (t >= ep.a && t <= ep.b) { var w = clamp(Math.min(t - ep.a, ep.b - t) / 45, 0, 1); for (var k in ep.d) o[k] += ep.d[k] * w; }
+    });
+    return { "do": Math.max(.2, r1(o["do"])), ph: r1(o.ph), t: r1(o.t), ec: Math.round(o.ec), tds: Math.round(o.ec * 0.5) };
+  }
+  function waterLog(pid) {
+    if (!wcache) {
+      wcache = {};
+      S.log.forEach(function (e) { if (e.type === "water") (wcache[e.pid] = wcache[e.pid] || []).push(e); });
+    }
+    return wcache[pid] || [];
+  }
+  /* scenario entries only change readings taken AFTER the entry (t > t0); earlier readings are never rewritten */
+  function reading(p, t, noov) {
+    var r = baseReading(p, t);
+    if (noov) return r;
+    var w = waterLog(p.id);
+    for (var i = 0; i < w.length; i++) {
+      var e = w[i];
+      if (t > e.t0) {
+        if (e.vals == null) r = baseReading(p, t);
+        else { ["do", "ph", "t", "ec"].forEach(function (k) { if (e.vals[k] != null) r[k] = e.vals[k]; }); r.tds = Math.round(r.ec * 0.5); }
+      }
+    }
+    return r;
+  }
+
+  /* ---------- hub schedule, silence, battery, tamper ---------- */
+  function hub(p) { return p.nodes[0]; }
+  function base(p) { return B[p.id]; }
+  function phase(p) { return ((T0 - base(p).seen) % STEP + STEP) % STEP; }
+  function lastGrid(p, now) { var ph = phase(p); return Math.floor((now - ph) / STEP) * STEP + ph; }
+  function silEvents(pid) { return S.log.filter(function (e) { return e.pid === pid && (e.type === "stopat" || e.type === "resume"); }); }
+  function hubSeen(p, now) {
+    var b = base(p), ev = silEvents(p.id), last = ev[ev.length - 1], g0 = lastGrid(p, now);
+    if (last && last.type === "stopat") return Math.max(0, now - last.t);
+    if (last) {
+      var stops = ev.filter(function (e) { return e.type === "stopat"; }), s = stops[stops.length - 1];
+      if (g0 > last.t) return now - g0;
+      return s ? now - s.t : b.seen + Math.max(0, now - last.t);
+    }
+    return b.seen > 20 ? b.seen : now - g0;                // pre-set stale / silent stories keep their fixed age
+  }
+  function closeT(pid) { var t = -1e9; S.log.forEach(function (e) { if (e.pid === pid && e.type === "devclose" && e.t > t) t = e.t; }); return t; }
+  function devEv(pid, dtype, now) {
+    var c = closeT(pid), o = null;
+    S.log.forEach(function (e) { if (e.pid === pid && e.type === "dev" && e.dtype === dtype && e.t0 <= now && e.t0 > c) o = e; });
+    return o;
+  }
+  function hubBatt(p, now) {
+    var e = devEv(p.id, "batt", now);
+    if (e) return e.pct;
+    return closeT(p.id) > -1e9 ? Math.max(base(p).batt, 80) : base(p).batt;
+  }
+  function tamperOf(p, now) {
+    var e = devEv(p.id, "tamper", now);
+    if (e) return { k: e.k, min: Math.max(0, Math.round(now - e.t0)), gps: e.k === "gps" ? { m: 180, fix: 5 } : (e.k === "moved" ? { m: 350, fix: 6 } : null), t0: e.t0, sim: true };
+    var b = base(p).tamper;
+    if (b && closeT(p.id) < b.t0) return { k: b.k, min: Math.max(0, Math.round(now - b.t0)), gps: b.gps, t0: b.t0 };
+    return null;
+  }
+  function obsTime(p, now) { return now - hubSeen(p, now); }
+
+  /* ---------- STATUS RULES (admin rules; the farmer app uses the same thresholds and the same order) ---------- */
+  function phOK(v) { return v >= 6.5 && v <= 8.5; }
+  function waterOf(p, r) {
+    if (r["do"] < p.crit) return "critical";
+    if (r["do"] < p.warn || !phOK(r.ph)) return "warning";
+    if (r["do"] - p.warn < 0.6) return "watch";
+    return "normal";
+  }
+  function stateOf(water, seen, batt, tamper) {
+    if (seen > 30) return "offline";
+    if (water !== "normal") return water;
+    if (batt < 20 || tamper) return "device";
+    return "normal";
+  }
+  function status(p, now) {
+    now = now == null ? cur : now;
+    var seen = hubSeen(p, now), batt = hubBatt(p, now), tam = tamperOf(p, now), t = now - seen, r = reading(p, t);
+    var water = waterOf(p, r), st = stateOf(water, seen, batt, tam);
+    return { r: r, rt: t, seen: seen, batt: batt, tamper: tam, water: water, state: st, since: noteState(p, st, now) };
+  }
+  function noteState(p, st, now) {
+    var s = S.since[p.id];
+    if (!s) { S.since[p.id] = { s: st, t: now - (base(p).since || 0) }; s = S.since[p.id]; dirty = true; }
+    else if (s.s !== st) { S.since[p.id] = { s: st, t: now }; s = S.since[p.id]; dirty = true; }
+    return Math.max(0, Math.round(now - s.t));
+  }
+  var dirty = false;
+  function flush() { if (dirty) { dirty = false; S.rev++; save(); post("quiet"); } }
+
+  /* ---------- scenario commands ---------- */
+  function P(pid) { return byId[pid]; }
+  function addWater(pid, vals) {
+    mutate(function () {
+      var p = P(pid), t0 = obsTime(p, cur) - 1, last = S.log[S.log.length - 1];
+      if (vals && last && last.type === "water" && last.pid === pid && last.t0 === t0 && last.vals) { for (var k in vals) last.vals[k] = vals[k]; }
+      else S.log.push({ type: "water", pid: pid, t0: t0, vals: vals, kind: vals ? "set" : "live" });
+      delete S.acks[pid];
+    });
+  }
+  var SCEN = {
+    critical: function (p) { return { "do": r1(Math.max(.4, p.crit - 0.5)) }; },
+    warning: function (p) { return { "do": r1(p.crit + (p.warn - p.crit) * 0.5) }; },
+    watch: function (p) { return { "do": r1(p.warn + 0.3) }; },
+    ph: function () { return { ph: 9.1 }; },
+    normal: function (p) { return { "do": r1(p.warn + 2.2), ph: 7.8 }; }
+  };
+  function scenario(pid, kind) {
+    var p = P(pid); if (!p) return;
+    if (kind === "recover") return addWater(pid, null);
+    if (SCEN[kind]) return addWater(pid, SCEN[kind](p));
+    if (kind === "offline") return silence(pid);
+    if (kind === "online") return resume(pid);
+    if (kind === "battery") return battery(pid, 14);
+    if (kind === "tamper") return tamper(pid, "opened");
+    if (kind === "moved") return tamper(pid, "moved");
+    if (kind === "deviceok") return deviceOK(pid);
+  }
+  function silence(pid) {
+    mutate(function () {
+      var p = P(pid), ev = silEvents(pid), last = ev[ev.length - 1];
+      if (last && last.type === "stopat") return;
+      S.log.push({ type: "stopat", pid: pid, u: hub(p).id, t: obsTime(p, cur) });
+    });
+  }
+  function resume(pid) {
+    mutate(function () {
+      var p = P(pid), ev = silEvents(pid), last = ev[ev.length - 1];
+      if (last && last.type === "resume") return;
+      if (!last && hubSeen(p, cur) <= 30) return;
+      S.log.push({ type: "resume", pid: pid, u: hub(p).id, t: cur });
+    });
+  }
+  function battery(pid, pct) {
+    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: hub(p).id, dtype: "batt", pct: pct, t0: cur }); });
+  }
+  function tamper(pid, k) {
+    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: hub(p).id, dtype: "tamper", k: k, t0: cur }); });
+  }
+  function deviceOK(pid) {
+    mutate(function () {
+      S.log = S.log.filter(function (e) { return !(e.pid === pid && e.type === "dev" && e.t0 >= cur); });
+      S.log.push({ type: "devclose", pid: pid, u: "*", t: cur - 0.25 });
+      var ev = silEvents(pid), last = ev[ev.length - 1];
+      if (last && last.type === "stopat") S.log.push({ type: "resume", pid: pid, u: hub(P(pid)).id, t: cur });
+      delete S.acks[pid];
+    });
+  }
+  function resetPond(pid) {
+    mutate(function () { S.log = S.log.filter(function (e) { return e.pid !== pid; }); delete S.acks[pid]; delete S.since[pid];
+      Object.keys(S.incAcks).forEach(function (k) { if (S.incAcks[k].pid === pid) delete S.incAcks[k]; }); });
+  }
+  function resetAll() {
+    var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1;
+    S = fresh(); S.ui = ui; S.sel = sel; S.resets = rs; S.rev = Math.floor(Date.now() / 1000);
+    cur = T0; wcache = null; save(); post("reset"); emit("reset");
+  }
+
+  /* ---------- acknowledgements ---------- */
+  function ackPond(pid, by, k) {
+    mutate(function () { S.acks[pid] = { by: by, k: k || "handling", at: cur }; });
+  }
+  function ackOf(pid) {
+    var a = S.acks[pid], s = S.since[pid];
+    if (!a || !s || s.s === "normal" || a.at < s.t) return null;
+    return a;
+  }
+  function incAck(id, o) { mutate(function () { S.incAcks[id] = o; }); }
+  function incAckGet(id) { return S.incAcks[id] || null; }
+
+  /* ---------- messages (admin to farmer) ---------- */
+  function recipients(o) {
+    return PG.PONDS.filter(function (p) { return o.scope === "all" || (o.scope === "district" ? p.district === o.district : p.id === o.pond); }).map(function (p) { return p.id; });
+  }
+  function sendMessage(o) {
+    var id = "M" + Date.now().toString(36) + Math.floor(Math.random() * 100), pids = recipients(o), m = null;
+    mutate(function () {
+      m = { id: id, at: cur, type: o.type, scope: o.scope, district: o.district || "", pond: o.pond || "", from: o.from || "Admin", text: o.text, en: o.en || "", n: pids.length, pids: pids };
+      S.msgs.push(m);
+    });
+    return m;
+  }
+  function markRead(id) { if (S.reads[id] != null) return; mutate(function () { S.reads[id] = cur; }); }
+
+  /* ---------- clock ---------- */
+  function setClockState(fn) { mutate(function () { var n = compute(); S.anchor = { real: Date.now(), sim: n }; fn(); S.anchor.real = Date.now(); }, "clock"); }
+  function play() { setClockState(function () { S.running = true; }); }
+  function pause() { setClockState(function () { S.running = false; }); }
+  function setRate(name) { setClockState(function () { S.rate = RATES[name] || S.rate; }); }
+  function jumpTo(minOfDay) {
+    mutate(function () {
+      var n = compute(), target = minOfDay <= n ? minOfDay + DAY : minOfDay;
+      S.anchor = { real: Date.now(), sim: target };
+      wrapIfNeeded();
+    }, "clock");
+  }
+  function advance(mins) {
+    mutate(function () { S.anchor = { real: Date.now(), sim: compute() + mins }; wrapIfNeeded(); }, "clock");
+  }
+  function rateName() { for (var k in RATES) if (RATES[k] === S.rate) return k; return "slow"; }
+
+  /* ---------- ui (theme and language shared by the panel and both apps) ---------- */
+  function setUI(o) { mutate(function () { S.ui = S.ui || {}; for (var k in o) S.ui[k] = o[k]; }, "ui"); }
+
+  /* ---------- lifecycle ---------- */
+  function init(pg) {
+    if (PG) return;
+    PG = pg;
+    PG.PONDS.forEach(function (p) {
+      byId[p.id] = p;
+      var t = p.tamper, h = p.nodes[0];
+      B[p.id] = { seen: h.seen, batt: h.batt, since: p.since || 0,
+        tamper: t ? { k: t.k, min: t.min, t0: T0 - t.min, gps: t.gps || null } : null };
+    });
+    S = load();
+    if (!S) { S = fresh(); save(); }                     // first page to load writes the starting state so every page shares one anchor
+    try { bc = new BroadcastChannel(CHN); bc.onmessage = function (ev) { var d = ev.data || {}; if (d.from === me) return; if (sync()) { refresh(); emit(d.kind === "quiet" ? "quiet" : d.kind || "state"); } }; } catch (e) { bc = null; }
+    g.addEventListener("storage", function (ev) { if (ev.key === KEY && sync()) { refresh(); emit("state"); } });
+    refresh();
+  }
+  var tickTimer = null;
+  function startTicker(ms) {
+    if (tickTimer) return;
+    tickTimer = setInterval(function () { if (refresh()) emit("tick"); }, ms || 1000);
+  }
+
+  g.FinSightCore = {
+    T0: T0, DAY: DAY, STEP: STEP, RATES: RATES,
+    init: init, startTicker: startTicker, subscribe: function (fn) { subs.push(fn); }, flush: flush,
+    now: function () { return cur; }, running: function () { return S.running; }, rate: function () { return S.rate; }, rateName: rateName, sig: function () { return S.rev + ":" + cur; },
+    play: play, pause: pause, setRate: setRate, jumpTo: jumpTo, advance: advance,
+    reading: reading, baseReading: baseReading, lastGrid: lastGrid, hubSeen: hubSeen, hubBatt: hubBatt, tamperOf: tamperOf, obsTime: obsTime,
+    waterOf: waterOf, stateOf: stateOf, status: status, phOK: phOK,
+    scenario: scenario, setWater: addWater, silence: silence, resume: resume, battery: battery, tamper: tamper, deviceOK: deviceOK, resetPond: resetPond, resetAll: resetAll,
+    log: function () { return S.log; },
+    ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet,
+    sendMessage: sendMessage, msgs: function () { return S.msgs; }, markRead: markRead, readAt: function (id) { return S.reads[id]; }, recipients: recipients,
+    ui: function () { return S.ui || {}; }, setUI: setUI,
+    sel: function () { return S.sel; }, setSel: function (pid) { mutate(function () { S.sel = pid; }, "sel"); },
+    pond: P, base: base
+  };
+})(window);

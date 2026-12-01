@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinSight Admin – Simulator demo</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/finsight-favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="assets/finsight-app-icon-192.png"><link rel="apple-touch-icon" href="assets/finsight-apple-touch.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app" id="app">
+  <nav class="rail" id="rail" aria-label="Main"></nav>
+  <div class="main-col">
+    <header class="topbar">
+      <a class="brand-logo" href="#/overview"><img src="assets/finsight-logo-symbol-96.png" alt="FinSight" width="40" height="39"></a>
+      <div class="top-search" role="search"><span id="searchIcon"></span><input id="topq" type="search" placeholder="Search ponds" aria-label="Search ponds"></div>
+      <div class="top-right">
+        <span class="clock" id="clock" title="Demo clock (simulated)"></span>
+        <span class="user"><img class="avatar" src="assets/avatar.jpg" alt="" width="44" height="44"><span class="user-txt"><b>Riley Chen</b><span>Farm Admin</span></span></span>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="bottomnav" id="bottomnav" aria-label="Main (mobile)"></nav>
+<nav class="more" id="more" aria-label="More"></nav>
+<div class="drawer" id="drawer" aria-hidden="true" aria-label="Pond details"></div>
+<div class="scrim" id="scrim"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="../data/data.js"></script>
+<script src="../core/sim-core.js"></script>
+<script src="app.js"></script>
+<script>/* when opened on its own (not inside the simulator page), offer a way back to the controls */
+(function(){if(window.top!==window)return;var a=document.createElement("a");a.href="../";a.textContent="Open simulator controls";a.setAttribute("style","position:fixed;left:12px;bottom:12px;z-index:60;padding:8px 14px;border-radius:999px;background:#456142;color:#fff;font:500 13px/1.2 'IBM Plex Sans',system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.2)");document.body.appendChild(a)})();</script>
+</body>
+</html>
