@@ -85,6 +85,22 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("A11 farmer bars use each parameter's colour", ["do", "ph", "t", "ec"].every(k => fcol[k].n === 0 || fcol[k].style.indexOf("--c-" + (k === "t" ? "temp" : k)) >= 0), JSON.stringify(fcol));
   ok("A11 farmer bars show a min-max range line", Object.keys(fcol).some(k => fcol[k].rng > 0), JSON.stringify(fcol));
 
+  /* A12: one icon module, text-only badges, no leftover local icon dictionaries or demo wording in tooltips/labels */
+  const fs = require("fs"), src = n => fs.readFileSync(__dirname + "/../" + n, "utf8");
+  const aSrc = src("admin/app.js"), fSrc = src("farmer/index.html");
+  ok("A12 no local icon dictionary in admin or farmer", !/FARM_ICONS/.test(fSrc) && !/\bvar IC=\{/.test(aSrc) && !/\bconst IC=\{/.test(aSrc));
+  const ia = await A().evaluate(() => JSON.stringify(window.FinSightIcons.paths)), ifm = await Fm().evaluate(() => JSON.stringify(window.FinSightIcons.paths));
+  ok("A12 both apps load the same icon set", ia === ifm && ia.length > 1000, ia.length + " vs " + ifm.length);
+  const used = new Set(); [aSrc, fSrc].forEach(t => (t.match(/\bic\(\s*["']([a-z0-9_]+)["']/g) || []).forEach(m => used.add(m.replace(/.*["']([a-z0-9_]+)["']/, "$1"))));
+  const missing = await A().evaluate(n => n.filter(x => !window.FinSightIcons.has(x)), [...used]);
+  ok("A12 every icon used in the sources exists in the module", missing.length === 0, JSON.stringify(missing));
+  await A().evaluate(() => { location.hash = "#/alerts"; }); await settle();
+  const chipSvg = await A().evaluate(() => [...document.querySelectorAll(".chip")].filter(c => c.querySelector("svg")).length);
+  ok("A12 admin status badges are text only", chipSvg === 0, chipSvg);
+  const fchip = await Fm().evaluate(() => { FS21.render(); return [...document.querySelectorAll(".chip")].filter(c => c.querySelector("svg")).length; });
+  ok("A12 farmer status badges are text only", fchip === 0, fchip);
+  ok("A12 tooltips explain one concept and carry no recovery counts in the farmer app", !/Simulated demo/.test(fSrc) && !/V21\.2<\/title>/.test(fSrc) && /closes after four normal readings/.test(aSrc));
+
   await b.close();
   fails.forEach(f => console.log("FAIL " + f)); passes.forEach(p => console.log("PASS " + p));
   console.log("\n" + passes.length + " passed, " + fails.length + " failed"); process.exit(fails.length ? 1 : 0);
