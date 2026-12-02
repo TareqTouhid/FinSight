@@ -524,6 +524,7 @@ svg[data-im].im-loaded>*{visibility:hidden}
 .chart.bars .bar.b-warn{fill:var(--warn)}
 .chart.bars .bar.b-crit{fill:var(--crit)}
 .chart.bars .gapb{opacity:.8}
+.chart.bars .rng{stroke-width:1.5;stroke-linecap:round}
 .chart.bars .grid{stroke-dasharray:3 4}
 .lohi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
 .lohi>div{display:grid;gap:.125rem}
@@ -881,13 +882,13 @@ var BARS={"24h":24,"7d":28,"30d":30};
 function sevLv(key,x,e){if(key==="ec")return 0;var lv=levelsOf(x.r,SIM.profile(e.p,x.t));
  if(key==="do")return lv["do"]||0;if(key==="ph")return (lv["ph:low"]||lv["ph:high"])?2:0;return (lv["t:high"]||lv["t:low"])?1:0}
 function bucketsOf(e,key,k,ds){ds=ds||dataSeries(e,k);var n=BARS[k]||24,span=(ds.to-ds.from)/n,out=[],i;
- for(i=0;i<n;i++){var a=ds.from+i*span,b=a+span,rd=ds.raw.filter(function(x){return (i===0?x.t>=a:x.t>a)&&x.t<=b});
-  if(!rd.length){out.push({a:a,b:b,v:null,sev:0,n:0});continue}
-  var s=0,sv=0;rd.forEach(function(x){s+=x.r[key];sv=Math.max(sv,sevLv(key,x,e))});var m=s/rd.length;
-  out.push({a:a,b:b,v:key==="ec"?Math.round(m):r1(m),sev:sv,n:rd.length})}
+ for(i=0;i<n;i++){var a=Math.round(ds.from+i*span),b=i===n-1?ds.to+1:Math.round(ds.from+(i+1)*span),rd=ds.raw.filter(function(x){return x.t>=a&&x.t<b});
+  if(!rd.length){out.push({a:a,b:b,v:null,min:null,max:null,sev:0,n:0});continue}
+  var s=0,sv=0,mn=1e9,mx=-1e9;rd.forEach(function(x){var q=x.r[key];s+=q;if(q<mn)mn=q;if(q>mx)mx=q;sv=Math.max(sv,sevLv(key,x,e))});var m=s/rd.length,rr=key==="ec"?Math.round:r1;
+  out.push({a:a,b:b,v:rr(m),min:mn,max:mx,sev:sv,n:rd.length})}
  return {ds:ds,n:n,b:out}}
 function agoLabel(k){return {"24h":L("২৪ ঘণ্টা আগে","24h ago"),"7d":L("৭ দিন আগে","7 days ago"),"30d":L("৩০ দিন আগে","30 days ago")}[k]}
-function barScale(e,key,bk,segs){var v=bk.b.filter(function(x){return x.v!=null}).map(function(x){return x.v});
+function barScale(e,key,bk,segs){var v=[];bk.b.forEach(function(x){if(x.v!=null){v.push(x.v);v.push(x.min);v.push(x.max)}});
  var mn=Math.min.apply(0,v),mx=Math.max.apply(0,v),lo=mn,hi=mx;
  segs.forEach(function(sg){var q=sg.prof;if(key==="do"){hi=Math.max(hi,q.warn)}else if(key==="ph"){lo=Math.min(lo,q.phLo);hi=Math.max(hi,q.phHi)}else if(key==="t"&&q.t){lo=Math.min(lo,q.t[0]);hi=Math.max(hi,q.t[1])}});
  var base=key==="do"||key==="ec"?0:key==="ph"?Math.max(0,Math.floor(lo-1)):Math.max(0,Math.floor(lo-2));
@@ -904,8 +905,10 @@ function chartSvg(e,key,w,k){var bk=bucketsOf(e,key,k),ds=bk.ds,v=vals(ds,key);
  var slot=iw/bk.n,bw=Math.max(2,slot*.64),n=bk.n;
  bk.b.forEach(function(x,i){var cx=Lm+slot*i+(slot-bw)/2,tip=(k==="24h"?hm(x.a)+"–"+hm(x.b):dstr(dateOf(x.a))+" "+hm(x.a))+": ";
   if(x.v==null){s+='<rect class="gapb" fill="url(#'+uid+')" x="'+cx.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+ih+'" rx="'+Math.min(3,bw/2).toFixed(1)+'"><title>'+esc(tip+L("মাপ নেই","no readings"))+'</title></rect>';return}
-  var y=Math.min(Y(x.v),bot-2),cls=x.sev>=3?"b-crit":x.sev===2?"b-warn":"b-ok",op=cls==="b-ok"?(.34+.56*(n>1?i/(n-1):1)).toFixed(2):"1";
-  s+='<rect class="bar '+cls+'" x="'+cx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(bot-y).toFixed(1)+'" rx="'+Math.min(3,bw/2).toFixed(1)+'" style="fill-opacity:'+op+'"><title>'+esc(tip+fv(key,x.v)+(PARAMS[key].u==="pH"?"":" "+PARAMS[key].u))+'</title></rect>'});
+  var y=Math.min(Y(x.v),bot-2),cls=x.sev>=3?"b-crit":x.sev===2?"b-warn":"b-ok",op=cls==="b-ok"?(.34+.56*(n>1?i/(n-1):1)).toFixed(2):"1",pc="var("+PARAMS[key].c+")",mid=cx+bw/2,yl=Math.min(Y(x.min),bot),yh=Math.max(Y(x.max),T),
+   rng=x.n>1&&x.max>x.min,tx=tip+L("গড় ","Average ")+fv(key,x.v)+(PARAMS[key].u==="pH"?"":" "+PARAMS[key].u)+(rng?L(" · সর্বনিম্ন "," · lowest ")+fv(key,x.min)+L(", সর্বোচ্চ ",", highest ")+fv(key,x.max):"");
+  s+='<rect class="bar '+cls+'" x="'+cx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(bot-y).toFixed(1)+'" rx="'+Math.min(3,bw/2).toFixed(1)+'" style="fill-opacity:'+op+(cls==="b-ok"?';fill:'+pc:'')+'"><title>'+esc(tx)+'</title></rect>';
+  if(rng)s+='<line class="rng" x1="'+mid.toFixed(1)+'" x2="'+mid.toFixed(1)+'" y1="'+yh.toFixed(1)+'" y2="'+yl.toFixed(1)+'" style="stroke:'+(cls==="b-ok"?pc:"var(--chart-text)")+'"><title>'+esc(tx)+'</title></line>'});
  segs.forEach(function(sg,si){var q=sg.prof,x0=X(sg.a),x1=X(sg.b),lab=(x1-x0)>90,ax=si===segs.length-1?w-Rm-2:x1-4;
   if(key==="do"){s+='<line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.warn)+'" y2="'+Y(q.warn)+'"/><line class="th-c" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.crit)+'" y2="'+Y(q.crit)+'"/>';
    if(lab)s+='<text class="lbl-w" text-anchor="end" x="'+ax+'" y="'+(Y(q.warn)-5)+'">'+L("সতর্ক ","Warning ")+N(q.warn)+'</text><text class="lbl-c" text-anchor="end" x="'+ax+'" y="'+(Y(q.crit)-5)+'">'+L("সংকট ","Critical ")+N(q.crit)+'</text>'}
@@ -948,6 +951,7 @@ function viewData(id){var e=EVAL[id]||EVAL[P[0].id],ds=dataSeries(e,range),R=RAN
  h+='<section class="sec" aria-labelledby="wt-h"><div class="card dm-trend"><div class="trend-h"><h2 id="wt-h">'+L(pShort(k)+"-এর প্রবণতা",pShort(k)+" trend")+'</h2>'+ic("chart","s20")+'</div>'+
   '<p class="cap">'+(e.p.nodes.length>1?esc(L("হাবের মাপ · ","Readings · ")):esc(L("মাপ · ","Readings · ")))+esc(rangeLabel())+'</p>'+
   '<div class="chartbox" data-id="'+e.p.id+'" data-k="'+k+'" data-r="'+range+'"></div>'+lohiRow(ds,k)+
+  '<p class="cap">'+esc(L("বারের উচ্চতা ওই সময়ের গড়। সরু রেখা সর্বনিম্ন থেকে সর্বোচ্চ মাপ দেখায়। ওই সময়ে কোনো মাপ সীমার বাইরে গেলে বারের রং হলুদ বা লাল হয়।","Bar height is the average for that period. The thin line runs from the lowest to the highest reading. A bar turns amber or red if any reading in that period was outside the limit."))+'</p>'+
   '<p class="cap">'+esc(limitText(k,e))+(k!=="ec"?". ":" · ")+esc(chartNote(k,e)+profNote(ds,e))+(ds.big.length?' '+L("হ্যাচ করা = মাপ আসেনি।","Hatched = no readings."):'')+'</p>'+
   '<div class="dm-foot"><span class="cap">'+ic("tick","s14")+esc(L("রেকর্ড করা মাপ","Recorded readings"))+'</span><span class="cap" data-hubnote="1">'+esc(ageShort(e))+'</span></div></div></section>';
  return h+statusCard(e)+heatCard(e)+coverCard(e,range)+histCard(e,ds,range)}
@@ -1214,7 +1218,7 @@ Core.subscribe(function(k){if(k==="quiet")return;
  render()});
 msgToast();Core.startTicker(1000);
 render();
-window.FS21=window.FS20=window.FS19={render:render,dataSeries:function(id,k){return dataSeries(EVAL[id],k)},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
+window.FS21=window.FS20=window.FS19={render:render,dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
  get state(){return {lang:lang,theme:theme,range:range,EVAL:EVAL,scen:scen}},policy:{CONFIRM_N:CONFIRM_N,CONFIRM_MIN:CONFIRM_MIN,NODE_FRESH:NODE_FRESH,TEMP_TOL:TEMP_TOL,EC_TOL:EC_TOL,GAP_MAX:GAP_MAX,JUMP_T:JUMP_T,JUMP_EC:JUMP_EC,FLAT_N:FLAT_N,STEADY_N:STEADY_N},
  set:function(o){if(o.lang)lang=o.lang;if(o.theme)theme=o.theme;if(o.range)range=o.range;if(o.trend)trendKey=o.trend;if(o.clock){st.clock=o.clock;resetSim()}render()}};
 })();

@@ -216,7 +216,7 @@ function mergePts(list){if(list.length===1)return list[0];var out=[];
 function fv(key,v){return key==="ec"||key==="tds"?String(Math.round(v)):(Math.round(v*10)/10).toFixed(1)}
 function fmtT(t,bk){var day=Math.floor(t/1440);return bk>=1440?fmtD(day):fmtD(day)+" "+hh(t-day*1440)}
 function pUnit(bk){return bk>=1440?"days":bk>=60?"hours":"15-minute periods"}
-function chartH(pts,o){var par=o.par,w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="tds"?44:36,Rr=8,T=10,B=26,iw=w-L-Rr,ih=h-T-B,id=++gid,N=pts.length,nums=[];
+function chartH(pts,o){var par=o.par,col="var("+par.c+")",w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="tds"?44:36,Rr=8,T=10,B=26,iw=w-L-Rr,ih=h-T-B,id=++gid,N=pts.length,nums=[];
  pts.forEach(function(q){if(q.n){nums.push(q.min);nums.push(q.max)}});
  if(!nums.length)return '<div class="muted nodatamsg">No readings in this period. This is a data gap, not a bad reading.</div>';
  var lo=Math.min.apply(0,nums),hi=Math.max.apply(0,nums),warnL=null;
@@ -224,7 +224,7 @@ function chartH(pts,o){var par=o.par,w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="t
  var span=Math.max(hi-lo,{do:1.5,ph:.6,t:2,tds:40,ec:80}[o.key]||.5),step=niceStep(span/5),y0=Math.floor((lo-span*.05)/step+1e-9)*step,y1=Math.ceil((hi+span*.05)/step-1e-9)*step;
  if(o.key==="do")y0=Math.max(0,y0);
  var X=function(i){return N>1?L+i*iw/(N-1):L+iw/2},Y=function(v){return T+(y1-v)/(y1-y0)*ih},dp=step<1?1:0,s='',i,f1=function(n){return n.toFixed(1)};
- s+='<defs><linearGradient id="cg'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--chart-line)" stop-opacity=".10"/><stop offset="1" stop-color="var(--chart-line)" stop-opacity=".02"/></linearGradient><pattern id="hp'+id+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2" opacity=".55"/></pattern></defs>';
+ s+='<defs><linearGradient id="cg'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".10"/><stop offset="1" stop-color="'+col+'" stop-opacity=".02"/></linearGradient><pattern id="hp'+id+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2" opacity=".55"/></pattern></defs>';
  for(var v=y0;v<=y1+step/1000;v+=step){var yy=Y(v).toFixed(1);s+='<line class="gl" x1="'+L+'" x2="'+(w-Rr)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(+yy+4)+'" text-anchor="end">'+v.toFixed(dp)+'</text>'}
  if(warnL!=null){var wy=Y(warnL).toFixed(1);s+='<line x1="'+L+'" x2="'+(w-Rr)+'" y1="'+wy+'" y2="'+wy+'" stroke="var(--warn-line)" stroke-width="1.2" stroke-dasharray="4 3"/><text x="'+(w-Rr-2)+'" y="'+(wy-4)+'" text-anchor="end" class="warnlbl">warn level '+warnL+'</text>'}
  i=0;while(i<N){if(!pts[i].n){var a=i;while(i<N&&!pts[i].n)i++;var b=i-1,xa=X(Math.max(a-1,0)),xb=X(Math.min(b+1,N-1));
@@ -233,10 +233,10 @@ function chartH(pts,o){var par=o.par,w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="t
  i=0;var lastI=-1,smo=N<=200;
  while(i<N){if(pts[i].n){var st=i,top=[],bot=[],av=[];while(i<N&&pts[i].n){var q=pts[i];top.push([X(i),Y(q.max)]);bot.push([X(i),Y(q.min)]);av.push([X(i),Y(q.avg)]);lastI=i;i++}
    if(av.length>1){var d=smo?smooth(av):"M"+av.map(function(z){return f1(z[0])+","+f1(z[1])}).join("L");
-    if(o.band)s+='<path class="band" d="M'+top.map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+"L"+bot.reverse().map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+'Z"/>';
-    s+='<path d="'+d+'L'+f1(av[av.length-1][0])+','+f1(Y(y0))+'L'+f1(av[0][0])+','+f1(Y(y0))+'Z" fill="url(#cg'+id+')"/><path d="'+d+'" fill="none" stroke="var(--chart-line)" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>'}
-   else s+='<circle cx="'+f1(av[0][0])+'" cy="'+f1(av[0][1])+'" r="3" fill="var(--chart-line)"/>'}else i++}
- if(lastI>=0)s+='<circle cx="'+X(lastI).toFixed(1)+'" cy="'+Y(pts[lastI].avg).toFixed(1)+'" r="4.5" fill="var(--chart-dot)" stroke="var(--chart-dot-ring)" stroke-width="1.5"/>';
+    if(o.band)s+='<path class="band" style="fill:'+col+'" d="M'+top.map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+"L"+bot.reverse().map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+'Z"/>';
+    s+='<path d="'+d+'L'+f1(av[av.length-1][0])+','+f1(Y(y0))+'L'+f1(av[0][0])+','+f1(Y(y0))+'Z" fill="url(#cg'+id+')"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>'}
+   else s+='<circle cx="'+f1(av[0][0])+'" cy="'+f1(av[0][1])+'" r="3" fill="'+col+'"/>'}else i++}
+ if(lastI>=0)s+='<circle cx="'+X(lastI).toFixed(1)+'" cy="'+Y(pts[lastI].avg).toFixed(1)+'" r="4.5" fill="'+col+'" stroke="var(--chart-dot-ring)" stroke-width="1.5"/>';
  if(N<=200)for(i=0;i<N;i++)if(pts[i].n){var q2=pts[i];s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(q2.avg).toFixed(1)+'" r="7" fill="transparent"><title>'+fmtT(q2.t,o.bk)+' · '+fv(o.key,q2.avg)+(par.u?' '+par.u:'')+(q2.min!==q2.max?' (min '+fv(o.key,q2.min)+', max '+fv(o.key,q2.max)+')':'')+'</title></circle>'}
  for(var k=0;k<5;k++){var ix=N>1?Math.round(k*(N-1)/4):0,tq=pts[ix].t,lab=o.bk<1440&&o.ri.days<=1?hh(tq):fmtD(Math.floor(tq/1440));
   s+='<text x="'+X(ix).toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+(k===0?"start":k===4?"end":"middle")+'">'+lab+'</text>'}

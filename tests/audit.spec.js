@@ -66,10 +66,24 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
     ids.forEach(id => { const p = PG.PONDS.find(q => q.id === id); ["do", "ph", "t", "ec"].forEach(k => { ["today", "7d"].forEach(rg => { const pts = PG.debug.hist(id, k, rg); pts.forEach(q => { const bk = pts.length > 1 ? pts[1].t - pts[0].t : 15, raw = E.hubSeries(p, q.t).filter(o => o.t < q.t + bk); const v = raw.map(o => o.r[k]); const n = v.length, mn = n ? Math.min(...v) : null, mx = n ? Math.max(...v) : null, av = n ? v.reduce((a, b) => a + b, 0) / n : null; if (q.n !== n || (n && (Math.abs(q.min - mn) > 1e-9 || Math.abs(q.max - mx) > 1e-9 || Math.abs(q.avg - av) > 1e-9))) out.push([id, k, rg, q.t, q.n, n]); }); }); }); });
     return { ids: ids.length, bad: out.slice(0, 6), nBad: out.length }; });
   ok("A10 admin history = engine hub observations for the same intervals (7 ponds x 4 parameters, today and 7 days)", hist.ids >= 5 && hist.nBad === 0, JSON.stringify(hist));
-  const fh = await Fm().evaluate(() => { FS21.render(); const E = FinSightCore.engine(), bad = []; Object.keys(FS21.state.EVAL).filter((x, i) => i % 11 === 0).forEach(id => { const ds = FS21.dataSeries(id, "7d"); ["do", "ph", "t", "ec"].forEach(k => { const v = ds.raw.map(o => o.r[k]), pond = FS21.state.EVAL[id].p, st = E.stats(pond, k, ds.from, ds.to + 1); if (st.n !== v.length || (v.length && Math.abs(st.avg - v.reduce((a, b) => a + b, 0) / v.length) > 1e-9)) bad.push([id, k, st.n, v.length]); }); }); return bad; });
+  const fh = await Fm().evaluate(() => { FS21.render(); const E = FinSightCore.engine(), bad = []; Object.keys(FS21.state.EVAL).forEach(id => { const ds = FS21.dataSeries(id, "7d"); ["do", "ph", "t", "ec"].forEach(k => { const v = ds.raw.map(o => o.r[k]), pond = FS21.state.EVAL[id].p, st = E.stats(pond, k, ds.from, ds.to + 1); if (st.n !== v.length || (v.length && Math.abs(st.avg - v.reduce((a, b) => a + b, 0) / v.length) > 1e-9)) bad.push([id, k, st.n, v.length]); }); }); return bad; });
   ok("A10 farmer 7-day series = shared stats for the same interval", fh.length === 0, JSON.stringify(fh));
   const covOk = await A().evaluate(() => { PG.debug.evalAll(); return PG.PONDS.filter(p => { const c = PG.debug.coverage(p.id); return c.cov !== Math.min(100, Math.round(100 * c.n / Math.max(1, c.slots))); }).map(p => p.id); });
   ok("A10 24-hour coverage is observations / expected grid slots, from the same series", covOk.length === 0, JSON.stringify(covOk));
+
+  /* A11: every chart is drawn in its parameter's colour (oxygen, pH, temperature, EC), in both apps */
+  const COL = { do: "#456142", ph: "#62784E", t: "#787A43", ec: "#4D7064" };
+  await A().evaluate(() => { location.hash = "#/history"; }); await settle();
+  const adm = {};
+  for (const k of ["do", "ph", "t", "ec"]) {
+    await A().selectOption("#hpar", k); await settle();
+    adm[k] = await A().evaluate(k => { const sv = document.querySelector(".chart-card svg.chart") || document.querySelector("svg.chart"); const ln = [...sv.querySelectorAll("path[stroke]")].find(x => /--c-/.test(x.getAttribute("stroke"))); const probe = document.createElement("i"); probe.style.color = ln ? ln.getAttribute("stroke") : "red"; document.body.appendChild(probe); const c = getComputedStyle(probe).color; probe.remove(); const root = getComputedStyle(document.documentElement).getPropertyValue("--c-" + (k === "t" ? "temp" : k)).trim(); return { stroke: ln && ln.getAttribute("stroke"), color: c, token: root }; }, k);
+  }
+  const hex = h => { const n = parseInt(h.slice(1), 16); return "rgb(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ")"; };
+  ok("A11 admin history lines use each parameter's colour", ["do", "ph", "t", "ec"].every(k => adm[k].color === hex(COL[k]) && adm[k].token.toLowerCase() === COL[k].toLowerCase()), JSON.stringify(adm));
+  const fcol = await Fm().evaluate(() => { FS21.render(); const id = Object.keys(FS21.state.EVAL)[1], res = {}; ["do", "ph", "t", "ec"].forEach(k => { const svg = FS21.barsSvg(id, k, "7d"), d = document.createElement("div"); d.innerHTML = svg; const okBars = [...d.querySelectorAll(".bar.b-ok")], rng = d.querySelectorAll(".rng").length; res[k] = { n: okBars.length, style: okBars.length ? okBars[0].getAttribute("style") : "", rng }; }); return res; });
+  ok("A11 farmer bars use each parameter's colour", ["do", "ph", "t", "ec"].every(k => fcol[k].n === 0 || fcol[k].style.indexOf("--c-" + (k === "t" ? "temp" : k)) >= 0), JSON.stringify(fcol));
+  ok("A11 farmer bars show a min-max range line", Object.keys(fcol).some(k => fcol[k].rng > 0), JSON.stringify(fcol));
 
   await b.close();
   fails.forEach(f => console.log("FAIL " + f)); passes.forEach(p => console.log("PASS " + p));
