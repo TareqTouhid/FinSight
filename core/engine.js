@@ -26,7 +26,9 @@ var GAP_MAX=30,JUMP_T=3,JUMP_EC=150,FLAT_N=8,STEADY_N=4,PHYS_T=[0,45],PHYS_EC=[0
 function implaus(o){return o.t<PHYS_T[0]||o.t>PHYS_T[1]||o.ec<PHYS_EC[0]||o.ec>PHYS_EC[1]}
 /* fixed simulation epoch: simulated minute 0 = 2026-06-14 00:00 (Bangladesh local clock). Incident IDs and every displayed date derive from it, so they never depend on the real date. */
 var EPOCH_MS=Date.UTC(2026,10,26);
-function isoOf(m){return new Date(EPOCH_MS+Math.round(m)*60000).toISOString().slice(0,16)}
+/* absolute time: the core adds the number of whole days the clock has wrapped, so an incident ID or a date never changes when the demo day rolls over */
+function absOf(m){var C=window.FinSightCore;return C&&C.absMin?C.absMin(m):m}
+function isoOf(m){return new Date(EPOCH_MS+Math.round(absOf(m))*60000).toISOString().slice(0,16)}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
 function r1(x){return Math.round(x*10)/10}
 function cosd(h,peak){return Math.cos(2*Math.PI*(h-peak)/24)}
@@ -96,10 +98,13 @@ Sim.prototype.profileSegments=function(p,from,to){var ml=(this.st.mixLog||[]).fi
 Sim.prototype.unit=function(p,uid){return p.nodes.filter(function(n){return n.id===uid})[0]};
 /* outage / skip tests, including scenario silences */
 Sim.prototype.silent=function(p,u,t){var sd=SIMDEF[p.id]||{},i,a;
+ /* seeded stories: a hub whose data says it last reported more than 20 min before the demo day began has been silent since then (until a scenario resumes it) */
+ if(u.role==="hub"&&u.seen>20){var C0=window.FinSightCore,t0=C0.T0-u.seen-C0.dayBase()*DAY;if(t>t0&&!this.resumedAfter(p,u,t0,t))return true}
  a=(sd.out||{})[u.id]||[];for(i=0;i<a.length;i++)if(t>=a[i][0]&&t<=a[i][1])return true;
  a=(sd.skip||{})[u.id]||[];for(i=0;i<a.length;i++)if(Math.abs(t-a[i])<STEP/2)return true;
  var sl=this.st.slog;for(i=0;i<sl.length;i++){var g=sl[i];if(g.type==="stopat"&&g.pid===p.id&&g.u===u.id&&t>g.t){var back=false;for(var j=0;j<sl.length;j++){var q=sl[j];if(q.type==="resume"&&q.pid===p.id&&q.u===u.id&&q.t>g.t&&q.t<t){back=true;break}}if(!back)return true}}
  return false};
+Sim.prototype.resumedAfter=function(p,u,t0,t){var sl=this.st.slog;for(var j=0;j<sl.length;j++){var q=sl[j];if(q.type==="resume"&&q.pid===p.id&&q.u===u.id&&q.t>t0&&q.t<t)return true}return false};
 /* readings come from the shared core (same formula and same status rules as the admin dashboard) */
 Sim.prototype.baseRead=function(p,t){return window.FinSightCore.baseReading(p,t)};
 /* observation of the HUB at grid time t (null = no reading). Scenario water segments only override times they cover. */
@@ -122,6 +127,8 @@ Sim.prototype.satObs=function(p,u,t){var r=this.hubVals(p,t),k=unitSeed(u),dT=0,
  return o};
 /* device events: seeded + scenario, per unit. state at "now" */
 Sim.prototype.devEvents=function(p){var sd=SIMDEF[p.id]||{},o=(sd.dev||[]).map(function(e){return e}),sl=this.st.slog;
+ /* the tamper record that comes with the pond data is a device event too, so the device list, the counts and the incidents all see it */
+ var bt=window.FinSightCore.baseTamper(p.id);if(bt&&!o.some(function(e){return e.u===p.nodes[0].id&&e.type==="tamper"&&e.t1==null}))o.push({u:p.nodes[0].id,type:"tamper",k:bt.k,t0:bt.t0-window.FinSightCore.dayBase()*DAY,t1:null,resp:null});
  sl.forEach(function(g){if(g.type==="dev"&&g.pid===p.id)o.push({u:g.u,type:g.dtype,k:g.k,pct:g.pct,t0:g.t0,t1:null,resp:null,seedFlag:true})});
  // scenario "device OK": closes events
  var closes=sl.filter(function(g){return g.type==="devclose"&&g.pid===p.id});
@@ -129,7 +136,7 @@ Sim.prototype.devEvents=function(p){var sd=SIMDEF[p.id]||{},o=(sd.dev||[]).map(f
 Sim.prototype.unitState=function(p,u){var now=this.now(),pr=this.presentTimes(p,u,now-this.spanDays(p)*DAY),lr=pr.length?pr[pr.length-1]:null,seen=lr==null?9999:now-lr,
  ev=this.devEvents(p).filter(function(e){return e.u===u.id&&e.t0<=now&&(e.t1==null||e.t1>now)}),
  bt=ev.filter(function(e){return e.type==="batt"})[0],tm=ev.filter(function(e){return e.type==="tamper"})[0],
- batt=bt?bt.pct:u.batt,st=seen>30?"offline":(batt<20||tm)?"device":"ok",
+ batt=bt?bt.pct:(u.role==="hub"&&this.st.slog.some(function(g){return g.type==="devclose"&&g.pid===p.id&&g.t<=now})?Math.max(u.batt,80):u.batt),st=seen>30?"offline":(batt<20||tm)?"device":"ok",
  fr=seen<=20?"fresh":seen<=30?"delayed":"stale";
  return {u:u,id:u.id,role:u.role,lr:lr,seen:seen,batt:batt,sig:u.sig,tamper:tm?{k:tm.k,min:now-tm.t0,t0:tm.t0}:null,st:st,fr:fr,
   obs:u.role==="hub"?null:(lr==null?null:this.satObs(p,u,lr))}};
@@ -230,20 +237,34 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  function engine(){if(!eng)eng=new Sim({},SPXs,MIX,state);return eng}
  /* the one rule: oxygen levels and pH limits of the strictest main species in the stocked mix; temperature never changes status */
  function waterOf(p,r){var lv=levelsOf(r,engine().profile(pond0(p.id)||p));delete lv["t:high"];delete lv["t:low"];var w=worstLevel(lv);return w?LVN[w]:"normal"}
- Core.hook({waterOf:waterOf});
+ var hubC={sig:null,m:{}};
+ /* the hub's observation state for status(): one entry per pond and per minute */
+ function hubOf(p){var e=engine(),sg=e.sig();if(hubC.sig!==sg){hubC.sig=sg;hubC.m={}}var h=hubC.m[p.id];if(!h){var pp=pond0(p.id)||p,us=e.unitState(pp,pp.nodes[0]);h=hubC.m[p.id]={seen:us.seen,lr:us.lr}}return h}
+ Core.hook({waterOf:waterOf,hub:hubOf});
+ /* every unit of a pond as an individual device record (offline, battery, tamper, freshness): the counts in both apps are made from these */
+ var unC={sig:null,m:{}};
+ Core.units=function(pid){var e=engine(),sg=e.sig();if(unC.sig!==sg){unC.sig=sg;unC.m={}}var pp=pond0(pid);if(!pp)return [];return unC.m[pid]||(unC.m[pid]=pp.nodes.map(function(u){return e.unitState(pp,u)}))};
  Core.engine=engine;Core.SPX=SPXs;Core.MIXES=MIX;
  Core.profileOf=function(pid){var p=pond0(pid);return p?engine().profile(p):null};
 Core.incidents=function(pid){return engine().incidents(pond0(pid))};
  Core.evalPond=function(pid){return engine().evalPond(pond0(pid))};
- /* acknowledgement of one incident: its own record, or an admin acknowledgement of the pond made after it started; a worse peak needs a new one */
- Core.incAckOf=function(inc){var a=Core.incAckGet(inc.id);if(a&&a.lv>=(inc.kind==="water"?inc.peak:0))return a;
-  var b=Core.ackOf(inc.pid);if(b&&b.by==="admin"&&b.at>=inc.start)return {k:"admin",by:"admin",at:b.at,lv:inc.kind==="water"?inc.peak:0};return null};
+ /* Three separate events per incident, each with its own record: the farmer SAW it (incAckOf), the admin REVIEWED it (incRevOf), and it was RESOLVED (the incident gets an end).
+    Nothing is ever acknowledged at pond level, so one incident can never acknowledge another, and an admin review never clears the farmer's own unread alert.
+    A worse peak after an acknowledgement needs a new one (escalation). */
+ function recOk(a,inc){return !!a&&a.lv>=(inc.kind==="water"?inc.peak:0)}
+ Core.incAckOf=function(inc){var a=Core.incAckGet(inc.id);return recOk(a,inc)?a:null};
+ Core.incRevOf=function(inc){var a=Core.incRevGet(inc.id);return recOk(a,inc)?a:null};
  Core.incEscalated=function(inc){var a=Core.incAckGet(inc.id);return !!(a&&inc.kind==="water"&&inc.peak>a.lv)};
+ Core.incRevEscalated=function(inc){var a=Core.incRevGet(inc.id);return !!(a&&inc.kind==="water"&&inc.peak>a.lv)};
  Core.incNeedsAck=function(inc){return !Core.incAckOf(inc)||Core.incEscalated(inc)};
- /* acknowledge a list of open incidents in one write, by "admin" or "farmer" */
- Core.ackIncs=function(list,by,k){if(!list.length)return 0;var now=Core.now();
-  Core.incAckMany(list.map(function(i){return {id:i.id,o:{k:k||"handling",by:by,at:now,lv:i.kind==="water"?i.peak:0,pid:i.pid}}}),list[0].pid,by);return list.length};
+ Core.incNeedsReview=function(inc){return !Core.incRevOf(inc)||Core.incRevEscalated(inc)};
+ function recFor(i,by,k,now){return {id:i.id,o:{k:k||"handling",by:by,at:now,lv:i.kind==="water"?i.peak:0,pid:i.pid}}}
+ /* the farmer marks incidents as seen */
+ Core.ackIncs=function(list,by,k){if(!list.length)return 0;var now=Core.now(),m=list.map(function(i){return recFor(i,by||"farmer",k,now)});
+  if(by==="admin")Core.incRevMany(m);else Core.incAckMany(m);return list.length};
+ /* the admin marks incidents as reviewed (does not touch the farmer's record) */
+ Core.reviewIncs=function(list,k){if(!list.length)return 0;var now=Core.now();Core.incRevMany(list.map(function(i){return recFor(i,"admin",k||"admin",now)}));return list.length};
  Core.openIncs=function(pid){return Core.incidents(pid).filter(function(i){return i.active})};
- Core.resetEngine=function(){if(eng){eng.cache={};eng.pc={}}};
+ Core.resetEngine=function(){hubC.sig=null;hubC.m={};unC.sig=null;unC.m={};if(eng){eng.cache={};eng.pc={}}};
  Core.subscribe(function(k){if(k==="reset")Core.resetEngine()});
 })();

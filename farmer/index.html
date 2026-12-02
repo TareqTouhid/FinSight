@@ -590,7 +590,7 @@ function fmtN(n){return N(String(n).replace(/\B(?=(\d{3})+(?!\d))/g,","))}
 function r1(x){return Math.round(x*10)/10}
 /* ---------- calendar time: simulated minute 0 = today 00:00 on the viewer's calendar ---------- */
 var MON={bn:["জানু","ফেব্রু","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টে","অক্টো","নভে","ডিসে"],en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]};
-function dateOf(m){return new Date(EPOCH_MS+Math.floor(m/1440)*86400000)}
+function dateOf(m){return new Date(EPOCH_MS+Math.floor(Core.absMin(m)/1440)*86400000)}
 function dstr(d){return N(d.getUTCDate())+" "+MON[lang][d.getUTCMonth()]}
 function dstrY(d){return dstr(d)+" "+N(d.getUTCFullYear())}
 function ymd(d){return d.getUTCFullYear()+"-"+pad2(d.getUTCMonth()+1)+"-"+pad2(d.getUTCDate())}
@@ -735,7 +735,7 @@ function ackAll(pid,k){var e=EVAL[pid];return Core.ackIncs(e.open.filter(functio
 function ackShort(inc){var a=ackOf(inc);return a?L("দেখা হয়েছে","Seen"):escalatedSince(inc)?L("বেড়েছে, আবার “দেখেছি” চাপুন","Got worse, mark as seen again"):L("এখনও দেখা হয়নি","Not seen yet")}
 function simNote(k,p){return k==="caretaker"?L("প্রিভিউতে সিমুলেট করা: কোনো কল করা হয়নি। আসল অ্যাপে এটি "+person(p.caretaker)+"-কে ফোন করবে।","Simulated in preview, no call placed. The live app would call "+p.caretaker+"."):L("প্রিভিউ: শুধু এই ফোনে সংরক্ষিত। অফিসকে জানানো হয়নি।","Preview: saved on this phone only. The office is not notified.")}
 function seedRespText(inc){var r=inc.seedResp;if(!r)return null;return L("রেকর্ড করা সাড়া: "+respName(r.k)+" · "+hm(r.t)+" (সিমুলেটেড)","Recorded response: "+respName(r.k)+" · "+hh(r.t)+" (simulated)")}
-function respText(inc){var a=ackOf(inc);if(a&&a.by==="admin")return L("অ্যাডমিন দেখেছেন · "+when(a.at),"Seen by admin · "+when(a.at));if(a)return L("আপনার সাড়া: "+respName(a.k)+" · "+when(a.at),"Your response: "+respName(a.k)+" · "+when(a.at));return seedRespText(inc)}
+function respText(inc){var a=ackOf(inc),rv=Core.incRevOf(inc);if(!a&&rv)return L("অ্যাডমিন দেখেছেন · "+when(rv.at),"Reviewed by admin · "+when(rv.at));if(a)return L("আপনার সাড়া: "+respName(a.k)+" · "+when(a.at),"Your response: "+respName(a.k)+" · "+when(a.at));return seedRespText(inc)}
 var OPEN={};
 /* ---------- Home ---------- */
 function pondCard(e){var p=e.p;

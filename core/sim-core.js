@@ -39,11 +39,11 @@
   function fresh() {
     var d = dhaka();
     // New visitors start in Live (Dhaka time) mode. State saved by older versions has no "live" field and stays Manual.
-    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], mixLog: [], acks: {}, incAcks: {},
+    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], mixLog: [], acks: {}, incAcks: {}, incRev: {}, dayBase: 0,
       since: {}, msgs: [], reads: {}, sel: "PD-103", ui: { theme: null, lang: null }, resets: 0 };
   }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) { s.mixLog = s.mixLog || []; return s; } } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) { s.mixLog = s.mixLog || []; s.incRev = s.incRev || {}; s.dayBase = s.dayBase || 0; return s; } } catch (e) {}
     return null;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -87,6 +87,8 @@
     S.mixLog.forEach(function (e) { e.t0 += d; });
     Object.keys(S.acks).forEach(function (k) { S.acks[k].at += d; });
     Object.keys(S.incAcks).forEach(function (k) { S.incAcks[k].at += d; });
+    Object.keys(S.incRev).forEach(function (k) { S.incRev[k].at += d; });
+    S.dayBase = (S.dayBase || 0) - d / DAY;           // absolute time = minutes + dayBase days: incident IDs and dates never change when the day wraps
     Object.keys(S.since).forEach(function (k) { S.since[k].t += d; });
     S.msgs.forEach(function (m) { m.at += d; });
     Object.keys(S.reads).forEach(function (k) { S.reads[k] += d; });
@@ -119,7 +121,8 @@
 
   /* ---------- readings (one formula for both apps) ---------- */
   function baseReading(p, t) {
-    var h = t / 60, j = Math.sin(t * 0.9 + p.idx * 3.1) * 0.06, ps = p.phShift || 0, pf = PHFROM[p.id];
+    var h = t / 60, j = Math.sin((t + (S.dayBase || 0) * DAY) * 0.9 + p.idx * 3.1) * 0.06,   // the jitter is a function of absolute time, so the same moment always has the same reading
+       ps = p.phShift || 0, pf = PHFROM[p.id];
     if (ps && pf != null) ps = ps * clamp((t - (pf - 60)) / 120, 0, 1);
     var tr = (TREND[p.id] || 0) * clamp((-t / DAY - 1) / 2, 0, 1);
     var o = { "do": p.doBase + p.doAmp * cosd(h, 17) + j + tr, ph: p.pHbase + .45 * cosd(h, 16) + ps, t: p.tBase + 1.8 * cosd(h, 15), ec: p.ecBase + j * 80 };
@@ -157,6 +160,7 @@
   function lastGrid(p, now) { var ph = phase(p); return Math.floor((now - ph) / STEP) * STEP + ph; }
   function silEvents(pid) { return S.log.filter(function (e) { return e.pid === pid && (e.type === "stopat" || e.type === "resume"); }); }
   function hubSeen(p, now) {
+    if (HOOK.hub && now === cur) return HOOK.hub(p).seen;      // the shared engine owns the reading grid
     var b = base(p), ev = silEvents(p.id), last = ev[ev.length - 1], g0 = lastGrid(p, now);
     if (last && last.type === "stopat") return Math.max(0, now - last.t);
     if (last) {
@@ -180,8 +184,8 @@
   function tamperOf(p, now) {
     var e = devEv(p.id, "tamper", now);
     if (e) return { k: e.k, min: Math.max(0, Math.round(now - e.t0)), gps: e.k === "gps" ? { m: 180, fix: 5 } : (e.k === "moved" ? { m: 350, fix: 6 } : null), t0: e.t0, sim: true };
-    var b = base(p).tamper;
-    if (b && closeT(p.id) < b.t0) return { k: b.k, min: Math.max(0, Math.round(now - b.t0)), gps: b.gps, t0: b.t0 };
+    var b = base(p).tamper, bt0 = b ? b.t0 - (S.dayBase || 0) * DAY : 0;
+    if (b && closeT(p.id) < bt0) return { k: b.k, min: Math.max(0, Math.round(now - bt0)), gps: b.gps, t0: bt0 };
     return null;
   }
   function obsTime(p, now) { return now - hubSeen(p, now); }
@@ -202,11 +206,16 @@
     if (batt < 20 || tamper) return "device";
     return "normal";
   }
+  /* One authoritative snapshot of a pond, used by both apps. The observation time, offline state and freshness come from the shared engine
+     (which owns the reading grid, outages and seeded stories); the reading itself and the water condition come from the same formula and limits.
+     Offline never replaces the water condition: the last-known water status stays, and "offline" is a separate flag. */
   function status(p, now) {
     now = now == null ? cur : now;
-    var seen = hubSeen(p, now), batt = hubBatt(p, now), tam = tamperOf(p, now), t = now - seen, r = reading(p, t);
-    var water = waterOf(p, r), st = stateOf(water, seen, batt, tam);
-    return { r: r, rt: t, seen: seen, batt: batt, tamper: tam, water: water, state: st, since: noteState(p, st, now) };
+    var h = (HOOK.hub && now === cur) ? HOOK.hub(p) : null;
+    var seen = h ? h.seen : hubSeen(p, now), batt = hubBatt(p, now), tam = tamperOf(p, now), t = now - seen, r = reading(p, t);
+    var water = waterOf(p, r), offline = seen > 30, devBad = batt < 20 || !!tam;
+    var st = water !== "normal" ? water : offline ? "offline" : devBad ? "device" : "normal";
+    return { r: r, rt: t, seen: seen, batt: batt, tamper: tam, water: water, offline: offline, devBad: devBad, state: st, since: noteState(p, st, now) };
   }
   function noteState(p, st, now) {
     var s = S.since[p.id];
@@ -282,7 +291,8 @@
   }
   function resetPond(pid) {
     mutate(function () { S.log = S.log.filter(function (e) { return e.pid !== pid; }); S.mixLog = S.mixLog.filter(function (e) { return e.pid !== pid; }); delete S.acks[pid]; delete S.since[pid];
-      Object.keys(S.incAcks).forEach(function (k) { if (S.incAcks[k].pid === pid) delete S.incAcks[k]; }); });
+      Object.keys(S.incAcks).forEach(function (k) { if (S.incAcks[k].pid === pid) delete S.incAcks[k]; });
+      Object.keys(S.incRev).forEach(function (k) { if (S.incRev[k].pid === pid) delete S.incRev[k]; }); });
   }
   function resetAll() {
     sync(); var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1, oldRev = S.rev;
@@ -301,7 +311,11 @@
   }
   function incAck(id, o) { mutate(function () { S.incAcks[id] = o; }); }
   function incAckGet(id) { return S.incAcks[id] || null; }
-  function incAckMany(list, pid, by) { mutate(function () { list.forEach(function (x) { S.incAcks[x.id] = x.o; }); if (pid) S.acks[pid] = { by: by || "admin", k: (list[0] && list[0].o.k) || "handling", at: cur }; }); }
+  /* Three separate events, each stored on its own: the FARMER saw an incident (incAcks), the ADMIN reviewed it (incRev), and it was RESOLVED (derived by the engine from the readings).
+     Writing one never touches the others, and nothing is acknowledged at pond level, so one incident can never acknowledge another. */
+  function incAckMany(list) { mutate(function () { list.forEach(function (x) { S.incAcks[x.id] = x.o; }); }); }
+  function incRevMany(list) { mutate(function () { list.forEach(function (x) { S.incRev[x.id] = x.o; }); }); }
+  function incRevGet(id) { return S.incRev[id] || null; }
 
   /* ---------- messages (admin to farmer) ---------- */
   function recipients(o) {
@@ -328,6 +342,7 @@
     S.mixLog.forEach(function (e) { c(e, "t0"); });
     Object.keys(S.acks).forEach(function (k) { c(S.acks[k], "at"); });
     Object.keys(S.incAcks).forEach(function (k) { c(S.incAcks[k], "at"); });
+    Object.keys(S.incRev).forEach(function (k) { c(S.incRev[k], "at"); });
     Object.keys(S.since).forEach(function (k) { c(S.since[k], "t"); });
     S.msgs.forEach(function (m) { c(m, "at"); });
     Object.keys(S.reads).forEach(function (k) { c(S.reads, k); });
@@ -391,7 +406,8 @@
     waterOf: waterOf, stateOf: stateOf, status: status, phOK: phOK,
     scenario: scenario, setWater: addWater, silence: silence, resume: resume, battery: battery, tamper: tamper, deviceOK: deviceOK, resetPond: resetPond, resetAll: resetAll,
     log: function () { return S.log; }, mixLog: function () { return S.mixLog; }, pushLog: pushLog, setMix: setMix, hook: function (h) { for (var k in h) HOOK[k] = h[k]; },
-    ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet, incAckMany: incAckMany,
+    ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet, incAckMany: incAckMany, incRevMany: incRevMany, incRevGet: incRevGet,
+    absMin: function (m) { return m + (S.dayBase || 0) * DAY; }, dayBase: function () { return S.dayBase || 0; }, baseTamper: function (pid) { return B[pid] ? B[pid].tamper : null; },
     sendMessage: sendMessage, msgs: function () { return S.msgs; }, markRead: markRead, readAt: function (id) { return S.reads[id]; }, recipients: recipients,
     ui: function () { return S.ui || {}; }, setUI: setUI,
     sel: function () { return S.sel; }, setSel: function (pid) { mutate(function () { S.sel = pid; }, "sel"); },

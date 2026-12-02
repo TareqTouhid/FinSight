@@ -42,14 +42,14 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("S2 admin KPI face shows the critical count in words", /critical/i.test(kpi) && new RegExp(c1.critical + " critical").test(kpi), kpi);
 
   /* S3 acknowledgement farmer -> admin */
-  ok("S3 admin starts unacknowledged", a.ack === false && a.needAck > 0, JSON.stringify(a));
+  ok("S3 admin starts unreviewed and the farmer has not seen it", a.reviewed === false && a.needAck > 0 && a.farmerSeen === false, JSON.stringify(a));
   await F().f.evaluate(() => { const E = FS21.state.EVAL["PD-103"]; FinSightCore.ackIncs(E.open, "farmer", "handling"); });
   await settle(); a = await adm("PD-103"); f = await far("PD-103");
-  ok("S3 admin sees farmer acknowledgement", a.ack === true, JSON.stringify(a));
+  ok("S3 admin sees that the farmer has seen it, without counting it as an admin review", a.farmerSeen === true && a.reviewed === false, JSON.stringify(a));
   ok("S3 farmer shows nothing left to acknowledge", f.unacked === 0, f.unacked);
   /* worsening re-opens acknowledgement need */
   await C("FinSightCore.setWater('PD-103',{do:0.4})"); await settle(); a = await adm("PD-103"); f = await far("PD-103");
-  ok("S3 a worse reading is a new acknowledgement need in both", (a.needAck > 0) === (f.unacked > 0), JSON.stringify([a.needAck, f.unacked]));
+  ok("S3 admin and farmer agree on whether the farmer still has something to acknowledge after a worse reading", (f.unacked > 0) === !a.farmerSeen && a.needAck > 0, JSON.stringify([a.needAck, f.unacked, a.farmerSeen]));
 
   /* S4 admin acknowledges -> farmer */
   await C("FinSightCore.resetPond('PD-142');FinSightCore.scenario('PD-142','warning')"); await settle();
@@ -57,7 +57,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("S4 PD-142 Warning in both", a.state === "warning" && f.state === "warning", JSON.stringify([a.state, f.state]));
   await F().a.evaluate(() => { const p = PG.PONDS.find(x => x.id === "PD-142"); FinSightCore.ackIncs(FinSightCore.openIncs("PD-142").filter(FinSightCore.incNeedsAck), "admin", "admin"); });
   await settle(); a = await adm("PD-142"); f = await far("PD-142");
-  ok("S4 admin acknowledgement shows in the farmer app", f.unacked === 0 && a.ack === true, JSON.stringify([f.unacked, a.ack]));
+  ok("S4 an admin review does not clear the farmer's unread alert", f.unacked > 0 && a.reviewed === true && a.farmerSeen === false, JSON.stringify([f.unacked, a.reviewed, a.farmerSeen]));
 
   /* S5 recovery: normal reading, then confirmation window */
   await C("FinSightCore.scenario('PD-103','normal')"); await C("FinSightCore.advance(30)"); await settle();
