@@ -107,8 +107,8 @@ function actions(p){
  if(p.state==="critical")return ["Turn on the aerator now","Stop feeding","Add fresh water if available","Call the fisheries officer"];
  if(p.state==="warning")return !phOK(p.r.ph)?["Do not add chemicals yet","Call the fisheries officer / technician","Re-check after sunrise"]:["Turn on the aerator","Stop feeding until DO recovers"];
  if(p.state==="watch")return ["Keep the aerator ready","Check again in 30 minutes"];
- if(p.state==="device")return p.tamper?["Check the hub and the pond bank if it is safe to do so","Technician has been notified","Water readings are still saved with timestamps"]:["Technician has been notified (battery)"];
- if(p.state==="offline")return ["Check power and 4G signal at the pond","Technician has been notified (silent hub)"];
+ if(p.state==="device")return p.tamper?["Check the hub and the pond bank if it is safe to do so","Contact the technician if it does not recover","Water readings are still saved with timestamps"]:["Technician has been notified (battery)"];
+ if(p.state==="offline")return ["Check power and 4G signal at the pond","Contact the technician if power and signal are fine"];
  return []}
 function line(p){
  var r=p.r;
@@ -128,7 +128,7 @@ function nowM(){return ((minutes%1440)+1440)%1440}
    Hub samples every 5 min (every 1 min while DO is falling toward the alarm level), uploads every 15 min, sends at once on a breach, keeps 7 days if the network is down.
    Fresh <= 20 min; Stale 21-30 min (one upload missed); Silent > 30 min (two missed uploads) = alert to owner and technician. */
 function fresh(m){return m<=20?"fresh":m<=30?"stale":"silent"}
-var FR={fresh:{l:"Fresh",i:"check",s:"s-normal"},stale:{l:"Stale",i:"clock",s:"s-warning"},silent:{l:"Silent",i:"cloudoff",s:"s-offline dash"}};
+var FR={fresh:{l:"Online",i:"check",s:"s-normal"},stale:{l:"Late",i:"clock",s:"s-warning"},silent:{l:"Offline",i:"cloudoff",s:"s-offline dash"}};
 function fchip(k){var f=FR[k];return '<span class="chip '+f.s+'">'+ic(f.i,"s14")+f.l+'</span>'}
 function nodeSeen(p,n){return n.role==="hub"||p.nodes[0].seen<=30?n.seen:p.nodes[0].seen}
 var TK={opened:{l:"hub opened",d:"enclosure (lid) switch triggered"},power:{l:"hub power cut",d:"running on the backup battery"},moved:{l:"hub moved",d:"tilt switch triggered"},removed:{l:"hub removed",d:"tilt and power cut together"},gps:{l:"hub location changed",d:"GPS fix is away from the install point"}};
@@ -189,7 +189,7 @@ function rinfo(R){var r=R.range,d0,d1,adj="",n;
  if(r==="today"||(r==="custom"&&days<=1))bk=15;else if(r==="7d"||(r==="custom"&&days<=10))bk=60;else bk=1440;
  if(old&&bk<1440)bk=1440;
  var mode=r==="today"?"hour":r==="7d"||r==="30d"?"day":r==="3m"?"week":r==="1y"?"month":days<=1?"hour":days<=40?"day":days<=200?"week":"month";
- var label=r==="today"?"Today "+fmtDY(0)+", 00:00 to "+hh(nowM())+" (demo clock)":(d0===d1?fmtDY(d0):fmtD(d0)+(dayDate(d0).getUTCFullYear()!==dayDate(d1).getUTCFullYear()?" "+dayDate(d0).getUTCFullYear():"")+" to "+fmtDY(d1)+" ("+days+" days)");
+ var label=r==="today"?"Today "+fmtDY(0)+", 00:00 to "+hh(nowM()):(d0===d1?fmtDY(d0):fmtD(d0)+(dayDate(d0).getUTCFullYear()!==dayDate(d1).getUTCFullYear()?" "+dayDate(d0).getUTCFullYear():"")+" to "+fmtDY(d1)+" ("+days+" days)");
  var what=bk===15?"15-minute points (each the average of three 5-minute readings), with min–max band":bk===60?"hourly averages with min–max band":"daily averages with min–max band";
  var note=(old?"Older than 1 year: daily summaries only. ":"")+(adj?adj+" ":"");
  return {a:a,b:b,bk:bk,days:days,label:label,what:what,note:note,mode:mode,range:r,short:r==="today"?"since 00:00":r==="custom"?days+" days":RANGES.filter(function(x){return x[0]===r})[0][1]}}
@@ -228,7 +228,7 @@ function chartH(pts,o){var par=o.par,w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="t
  var span=Math.max(hi-lo,{do:1.5,ph:.6,t:2,tds:40,ec:80}[o.key]||.5),step=niceStep(span/5),y0=Math.floor((lo-span*.05)/step+1e-9)*step,y1=Math.ceil((hi+span*.05)/step-1e-9)*step;
  if(o.key==="do")y0=Math.max(0,y0);
  var X=function(i){return N>1?L+i*iw/(N-1):L+iw/2},Y=function(v){return T+(y1-v)/(y1-y0)*ih},dp=step<1?1:0,s='',i,f1=function(n){return n.toFixed(1)};
- s+='<defs><linearGradient id="cg'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--chart-line)" stop-opacity=".30"/><stop offset="1" stop-color="var(--chart-line)" stop-opacity=".02"/></linearGradient><pattern id="hp'+id+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2" opacity=".55"/></pattern></defs>';
+ s+='<defs><linearGradient id="cg'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--chart-line)" stop-opacity=".10"/><stop offset="1" stop-color="var(--chart-line)" stop-opacity=".02"/></linearGradient><pattern id="hp'+id+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2" opacity=".55"/></pattern></defs>';
  for(var v=y0;v<=y1+step/1000;v+=step){var yy=Y(v).toFixed(1);s+='<line class="gl" x1="'+L+'" x2="'+(w-Rr)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(+yy+4)+'" text-anchor="end">'+v.toFixed(dp)+'</text>'}
  if(warnL!=null){var wy=Y(warnL).toFixed(1);s+='<line x1="'+L+'" x2="'+(w-Rr)+'" y1="'+wy+'" y2="'+wy+'" stroke="var(--warn-line)" stroke-width="1.2" stroke-dasharray="4 3"/><text x="'+(w-Rr-2)+'" y="'+(wy-4)+'" text-anchor="end" class="warnlbl">warn level '+warnL+'</text>'}
  i=0;while(i<N){if(!pts[i].n){var a=i;while(i<N&&!pts[i].n)i++;var b=i-1,xa=X(Math.max(a-1,0)),xb=X(Math.min(b+1,N-1));
@@ -238,7 +238,7 @@ function chartH(pts,o){var par=o.par,w=o.w,h=o.h||170,L=o.key==="ec"||o.key==="t
  while(i<N){if(pts[i].n){var st=i,top=[],bot=[],av=[];while(i<N&&pts[i].n){var q=pts[i];top.push([X(i),Y(q.max)]);bot.push([X(i),Y(q.min)]);av.push([X(i),Y(q.avg)]);lastI=i;i++}
    if(av.length>1){var d=smo?smooth(av):"M"+av.map(function(z){return f1(z[0])+","+f1(z[1])}).join("L");
     if(o.band)s+='<path class="band" d="M'+top.map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+"L"+bot.reverse().map(function(z){return f1(z[0])+","+f1(z[1])}).join("L")+'Z"/>';
-    s+='<path d="'+d+'L'+f1(av[av.length-1][0])+','+f1(Y(y0))+'L'+f1(av[0][0])+','+f1(Y(y0))+'Z" fill="url(#cg'+id+')"/><path d="'+d+'" fill="none" stroke="var(--chart-line)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>'}
+    s+='<path d="'+d+'L'+f1(av[av.length-1][0])+','+f1(Y(y0))+'L'+f1(av[0][0])+','+f1(Y(y0))+'Z" fill="url(#cg'+id+')"/><path d="'+d+'" fill="none" stroke="var(--chart-line)" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>'}
    else s+='<circle cx="'+f1(av[0][0])+'" cy="'+f1(av[0][1])+'" r="3" fill="var(--chart-line)"/>'}else i++}
  if(lastI>=0)s+='<circle cx="'+X(lastI).toFixed(1)+'" cy="'+Y(pts[lastI].avg).toFixed(1)+'" r="4.5" fill="var(--chart-dot)" stroke="var(--chart-dot-ring)" stroke-width="1.5"/>';
  if(N<=200)for(i=0;i<N;i++)if(pts[i].n){var q2=pts[i];s+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(q2.avg).toFixed(1)+'" r="7" fill="transparent"><title>'+fmtT(q2.t,o.bk)+' · '+fv(o.key,q2.avg)+(par.u?' '+par.u:'')+(q2.min!==q2.max?' (min '+fv(o.key,q2.min)+', max '+fv(o.key,q2.max)+')':'')+'</title></circle>'}
@@ -341,18 +341,16 @@ var KPAT=(function(){function w(b){return '<svg class="kpat" viewBox="0 0 208 20
 function kpis(clickable,more){var k=kpiData(),n=P.length,dn=Object.keys(D.DISTRICTS).length,pct=function(x){return Math.round(100*x/n)+"% of ponds"};
  function card(cls,icn,l,v,sub,st,tip){var inner=KPAT[cls]+'<span class="kic">'+ic(icn,"s24")+'</span><span class="kl">'+l+'</span><span class="kn">'+v+'</span><span class="ks">'+sub+'</span>',t=tip?' title="'+tip+'"':"";
   return st&&clickable?'<button class="kpi '+cls+(F.state===st&&st!=="all"?" on":"")+'" data-kpi="'+st+'" aria-pressed="'+(F.state===st&&st!=="all")+'"'+t+'>'+inner+'</button>':'<div class="kpi '+cls+'"'+t+'>'+inner+'</div>'}
- if(more){var sil=P.filter(function(p){return fresh(p.nodes[0].seen)==="silent"}).length,oa=activeAlerts().length;
-  return '<div class="kpis"><a class="kpi k6" href="#/alerts" title="Alerts that need action">'+KPAT.k6+'<span class="kic">'+ic("bell","s24")+'</span><span class="kl">Open Alerts</span><span class="kn">'+pad2(k.inc)+'</span><span class="ks">'+k.iw+' water · '+k.id+' device incidents</span></a>'+
-   card("k3","alert","Water Risk",pad2(k.att),k.c.critical+" critical · "+k.c.warning+" warning · "+k.c.watch+" watch","attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
-   (clickable?'<button class="kpi k5" data-kdev="silent" title="Hubs with no upload for over 30 minutes. Opens the Ponds list filtered to silent hubs.">'+KPAT.k5+'<span class="kic">'+ic("cloudoff","s24")+'</span><span class="kl">Silent Hubs</span><span class="kn">'+pad2(sil)+'</span><span class="ks">No upload for over 30 min</span></button>':'')+
-   card("k2","leaf","In Range",pad2(k.inr),pct(k.inr),"normal","Ponds whose current readings are inside the range for their stocked species")+'</div>'}
- return '<div class="kpis">'+card("k1","wave2","Total Ponds",n,"Across "+dn+" districts","all")+card("k2","leaf","In Range",pad2(k.inr),pct(k.inr),"normal","Ponds whose current readings are inside the range for their stocked species")+
-  card("k3","alert","Water Risk",pad2(k.att),k.c.critical+" critical · "+k.c.warning+" warning · "+k.c.watch+" watch","attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
-  card("k4","radio","Active Nodes",k.on,Math.round(100*k.on/k.tot)+"% online",null,k.on+" of "+k.tot+" nodes reporting")+'</div>'}
+ var off=0;P.forEach(function(p){(p.incs||[]).forEach(function(i){if(i.kind==="device"&&i.dev==="offline"&&i.active)off++})});
+ var tot=card("k1","wave2","Total ponds",n,"Across "+dn+" districts","all","Every pond in the network."),
+  att=card("k3","alert","Need attention",pad2(k.att),"ponds: "+k.c.critical+" critical · "+k.c.warning+" warning · "+k.c.watch+" watch","attention","Ponds with an open water incident (Critical, Warning or Watch). Device problems are counted separately."),
+  inc='<a class="kpi k6" href="#/alerts" title="Water and device incidents that are not resolved yet. One incident can cover many readings.">'+KPAT.k6+'<span class="kic">'+ic("bell","s24")+'</span><span class="kl">Open incidents</span><span class="kn">'+pad2(k.inc)+'</span><span class="ks">'+k.iw+' water · '+k.id+' device</span></a>',
+  od=(clickable?'<button class="kpi k5" data-kdev="silent" title="Monitoring devices and extra sensors with no upload for over 30 minutes. Opens the Ponds list filtered to ponds with a silent device.">':'<div class="kpi k5" title="Monitoring devices and extra sensors with no upload for over 30 minutes.">')+KPAT.k5+'<span class="kic">'+ic("cloudoff","s24")+'</span><span class="kl">Offline devices</span><span class="kn">'+pad2(off)+'</span><span class="ks">No upload for over 30 min</span>'+(clickable?'</button>':'</div>');
+ return '<div class="kpis">'+tot+att+inc+od+'</div>'}
 function head(title,lead,extra,tip){return '<div class="page-head"><div class="ttl'+(tip?' has-tip':'')+'"><h1>'+title+'</h1>'+(tip||"")+'</div>'+(extra||"")+'</div>'}
 function banner(t){return '<div class="banner">'+ic("info","s20")+'<div>'+t+'</div></div>'}
 function covBar(p){var f=Math.round(p.cov/5),cls=p.state==="offline"?"none":p.cov<90?"low":"",b="";for(var i=0;i<20;i++)b+='<i class="'+(i<f?"f":"")+'"></i>';
- return '<div class="cov" title="Share of expected readings received in the last 24 h (simulated)"><b>'+p.cov+'%</b><div class="segbar '+cls+'" aria-hidden="true">'+b+'</div></div>'}
+ return '<div class="cov" title="Share of expected readings received in the last 24 h "><b>'+p.cov+'%</b><div class="segbar '+cls+'" aria-hidden="true">'+b+'</div></div>'}
 function devChip(p){var n=p.nodes[0],tot=p.nodes.length,on=p.state==="offline"?0:tot,cls=p.state==="device"?"s-device":p.state==="offline"?"s-offline":"",sub=p.state==="device"?(p.tamper?cap(TK[p.tamper.k].l):"Battery "+n.batt+"%"):p.state==="offline"?"No signal":"";
  return '<span class="devchip '+cls+'" title="'+on+' of '+tot+' nodes reporting">'+ic("radio","s14")+on+'/'+tot+'</span>'+(sub?'<div class="psub">'+sub+'</div>':"")}
 /* ---------- views ---------- */
@@ -376,8 +374,8 @@ function adminNote(p){var m=D.MESSAGES.filter(function(x){return x.scope.indexOf
 /* quiet context line: the readings and duration behind the alert (no instruction in it) */
 function alertCtx(p){
  var r=p.r,n=p.nodes[0],since=p.since?" for "+p.since+" min":"";
- if(p.state==="offline")return "No data for "+fmtAge(n.seen)+" (2+ missed uploads). "+(p.tamper?"Last message: "+tamperLine(p)+". ":"")+"Owner and technician "+D.TECH[p.district]+" notified. Water alerts paused.";
- if(p.state==="device")return (p.tamper?tamperLine(p)+". SMS and voice call sent":"Hub battery "+n.batt+"%")+"; water readings in range.";
+ if(p.state==="offline")return "No data for "+fmtAge(n.seen)+" (2+ missed uploads). "+(p.tamper?"Last message: "+tamperLine(p)+". ":"")+"Technician for "+p.district+": "+D.TECH[p.district]+". Water alerts paused.";
+ if(p.state==="device")return (p.tamper?tamperLine(p):"Hub battery "+n.batt+"%")+"; water readings in range.";
  var risk=p.risk.length?"; "+p.risk[0].en+(p.risk.length>1?" +"+(p.risk.length-1):"")+" at risk":"";
  if(r.do<p.crit)return "DO "+r.do+" mg/L, below critical "+p.crit+since+risk;
  if(r.do<p.warn)return "DO "+r.do+" mg/L, below warn "+p.warn+since+risk;
@@ -405,24 +403,27 @@ function openAM(btn,last){if(AM.btn)closeAM();var id=btn.dataset.amenu,m=amEl();
  m.innerHTML='<button type="button" role="menuitem" class="amitem" tabindex="-1" data-amact="msg">'+ic("msg","s16")+'Message owner</button><button type="button" role="menuitem" class="amitem" tabindex="-1" data-amact="open">'+ic("eye","s16")+'View details</button>'+(btn.dataset.amack?'<button type="button" role="menuitem" class="amitem" tabindex="-1" data-amact="ack">'+ic("check","s16")+'Mark acknowledged</button>':"");
  m.parentNode.hidden=false;m.hidden=false;placeAM();var it=amItems();it[last?it.length-1:0].focus({preventScroll:true})}
 function closeAM(ret){var b=AM.btn;if(!b)return;AM.btn=null;AM.el.hidden=true;AM.el.parentNode.hidden=true;b.setAttribute("aria-expanded","false");if(ret&&b.isConnected)b.focus({preventScroll:true})}
-function alertRow(p){var r=p.r,lv=paramLevels(p),loc=p.upazila+", "+p.district;
- return '<tr data-arow="'+p.id+'" tabindex="0"><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button></td>'+
- '<td>'+esc(p.farmer)+'</td><td>'+esc(loc)+'</td><td class="c-al">'+esc(alertType(p).s)+incTag(p)+'</td><td>'+lvl(p.state)+'</td>'+
- '<td class="num">'+pvCell("Oxygen",r.do,"mg/L",lv.do||{miss:1})+'</td><td class="num">'+pvCell("pH",r.ph,"",lv.ph||{miss:1})+'</td><td class="num">'+pvCell("Temp",r.t,"°C",lv.t||{miss:1})+'</td><td class="num">'+pvCell("EC",r.ec,"µS/cm",lv.ec||{miss:1})+'</td>'+
+function alertRow(p){
+ return '<tr data-arow="'+p.id+'" tabindex="0"><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+esc(p.upazila+", "+p.district)+'</div></td>'+
+ '<td class="c-al">'+esc(alertType(p).s)+incTag(p)+'</td><td>'+lvl(p.state)+'</td><td>'+esc(alertStatus(p))+'</td>'+
  '<td class="c-ak">'+kebab(p)+'</td></tr>'}
-function alertStatus(p){var tam=p.state==="device"&&p.tamper,wat=p.state==="critical"||p.state==="warning"||p.state==="watch";
- return p.ack?(p.ackBy&&p.ackBy.by==="admin"?"Acknowledged by admin":"Acknowledged – farmer is handling it"):(p.state==="critical"?"SMS sent · voice call placed · awaiting acknowledgement":p.state==="warning"?"SMS sent":tam?"SMS + voice call sent to the owner · technician "+D.TECH[p.district]+" notified · awaiting acknowledgement":p.state==="offline"?"SMS to owner and technician "+D.TECH[p.district]+" after 2 missed uploads (about 30 min)":wat?"Web app only":"SMS to owner + technician "+D.TECH[p.district])}
+function alertStatus(p){var tam=p.state==="device"&&p.tamper;
+ if(p.ack)return p.ackBy&&p.ackBy.by==="admin"?"Acknowledged by admin":"Acknowledged by the farmer";
+ if(p.recovering)return "Recovering: confirming readings";
+ if(p.state==="critical"||p.state==="warning"||tam)return "Needs acknowledgement";
+ if(p.state==="offline")return "Check power and signal; technician: "+D.TECH[p.district];
+ if(p.state==="device")return "Technician: "+D.TECH[p.district];
+ return "No action yet"}
 function alertCard(p){var r=p.r,lv=paramLevels(p);
  function q(l,name,v,u,x){return '<span class="pq"><span class="pl">'+l+'</span>'+pvCell(name,v,u,x||{miss:1})+'</span>'}
  return '<div class="acard" data-pond="'+p.id+'"><div class="ah"><div><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+p.upazila+', '+p.district+'</div></div>'+kebab(p)+'</div>'+
- '<div class="af2"><div><span class="fl">Alert</span><span class="fv">'+alertCell(p)+'</span></div><div><span class="fl">Alert level</span><span class="fv">'+lvl(p.state)+'</span></div></div>'+
- '<div class="ap">'+q("DO","Oxygen",r.do,"mg/L",lv.do)+q("pH","pH",r.ph,"",lv.ph)+q("Temp","Temp",r.t,"°C",lv.t)+q("EC","EC",r.ec,"µS/cm",lv.ec)+'</div></div>'}
+ '<div class="af2"><div><span class="fl">Issue</span><span class="fv">'+alertCell(p)+'</span></div><div><span class="fl">Severity</span><span class="fv">'+lvl(p.state)+'</span></div><div><span class="fl">Response</span><span class="fv">'+esc(alertStatus(p))+'</span></div></div></div>'}
 function alertsTable(list,title){var al=list||activeAlerts(),pages=Math.max(1,Math.ceil(al.length/APER));AP.page=Math.min(Math.max(1,AP.page),pages);
  var from=(AP.page-1)*APER,vis=al.slice(from,from+APER),n=al.length;
- var empty='<tr><td colspan="10" class="emptyrow">No alerts need action right now.</td></tr>';
+ var empty='<tr><td colspan="5" class="emptyrow">No alerts need action right now.</td></tr>';
  var pager=n>APER?'<div class="pager"><span>Showing '+(from+1)+'–'+Math.min(from+APER,n)+' of '+n+' alerts</span><span class="sp"></span><button class="pbtn" data-apage="'+(AP.page-1)+'" data-fk="ap-prev"'+(AP.page<=1?" disabled":"")+'>Previous</button><span>Page '+AP.page+' of '+pages+'</span><button class="pbtn" data-apage="'+(AP.page+1)+'" data-fk="ap-next"'+(AP.page>=pages?" disabled":"")+'>Next</button></div>':"";
  return '<section class="alerts-sec" aria-labelledby="atTitle"><div class="tcard atbl"><div class="tc-h"><h2 id="atTitle">'+(title||"Alerts needing action")+'</h2><span class="muted">'+n+(n===1?" pond":" ponds")+'</span></div>'+
-  '<div class="tw resp" data-keep="atw" tabindex="0" role="region" aria-label="Alerts needing action, scrollable table"><table role="grid" aria-label="Alerts. Select a row to open pond details."><thead><tr><th>Pond ID</th><th>Owner</th><th>Location</th><th>Alert</th><th>Alert level</th><th class="num">Oxygen<span class="hu">mg/L</span></th><th class="num">pH</th><th class="num">Temp<span class="hu">°C</span></th><th class="num">EC<span class="hu">µS/cm</span></th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+(n?vis.map(alertRow).join(""):empty)+'</tbody></table></div>'+
+  '<div class="tw resp" data-keep="atw" tabindex="0" role="region" aria-label="Alerts needing action, scrollable table"><table role="grid" aria-label="Alerts. Select a row to open pond details."><thead><tr><th>Pond</th><th>Issue</th><th>Severity</th><th>Response</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+(n?vis.map(alertRow).join(""):empty)+'</tbody></table></div>'+
   '<div class="cardlist">'+(n?vis.map(alertCard).join(""):'<p class="muted" style="margin:var(--sp-2);text-align:center">No alerts need action right now.</p>')+'</div>'+pager+'</div></section>'}
 function pilotCard(){var g=P.filter(function(p){return p.guard}),ar=g.filter(function(p){return p.guard.ar}),armed=ngArmed(),run=ar.filter(function(p){return p.state==="critical"}).length;
  return '<div class="card"><h2>Night guard &amp; auto aerator (pilot)</h2><div class="stat"><div><div class="muted small">Ponds with a night guard</div><div class="v">'+g.length+'</div></div><div><div class="muted small">Armed now</div><div class="v">'+(armed?g.length:0)+'</div></div><div><div class="muted small">With auto aerator</div><div class="v">'+ar.length+'</div></div><div><div class="muted small">Aerator running now</div><div class="v">'+run+'</div></div></div><p class="small muted" style="margin:var(--sp-3) 0">Only for ponds with a poisoning history. The guard arms after dark (about 18:00 to 06:00).</p><div class="acts"><button class="btn sm" data-prot="ng">Show night-guard ponds</button><button class="btn sm" data-prot="ar">Show auto-aerator ponds</button></div></div>'}
@@ -474,10 +475,10 @@ function viewPonds(){
  var tb='<div class="toolbar"><div class="search">'+ic("search","s20")+'<input id="fq" type="search" placeholder="Search pond" aria-label="Search by pond name or district" value="'+esc(F.q)+'"></div>'+
   '<select id="fst" aria-label="Status">'+opt("all","Status",F.state)+opt("attention","Needs attention",F.state)+opt("critical","Critical",F.state)+opt("warning","Warning",F.state)+opt("watch","Watch",F.state)+opt("normal","In range",F.state)+opt("device","Device issue / tamper",F.state)+opt("offline","Unknown (offline)",F.state)+'</select>'+
   '<select id="fsp" aria-label="Species">'+opt("all","Species",F.species)+Object.keys(spUsed).map(function(k){return opt(k,S[k].en,F.species)}).join("")+'</select>'+
-  '<select id="fdv" aria-label="Device freshness">'+opt("all","Devices",F.dev)+opt("fresh","Fresh",F.dev)+opt("stale","Stale",F.dev)+opt("silent","Silent",F.dev)+opt("tamper","Tamper or GPS alert",F.dev)+opt("lowbat","Low battery",F.dev)+'</select>'+
-  '<select id="fpr" aria-label="Night guard and auto aerator">'+opt("all","Protection",F.prot)+opt("ng","Night guard",F.prot)+opt("ar","Auto aerator",F.prot)+'</select>'+
   '<select id="fd" aria-label="Area (district)">'+opt("all","Area",F.district)+Object.keys(D.DISTRICTS).map(function(d){return opt(d,d,F.district)}).join("")+'</select>'+
-  '<select id="fsort" aria-label="Sort by">'+opt("update","Sort by: Last Update",F.sort)+opt("state","Sort by: Status",F.sort)+opt("id","Sort by: Pond ID",F.sort)+opt("do","Sort by: Lowest DO",F.sort)+opt("area","Sort by: Size",F.sort)+'</select></div>';
+  '<button type="button" class="btn sm morebtn" data-morefilt aria-expanded="'+(F.more||F.dev!=="all"||F.prot!=="all")+'">More filters'+((F.dev!=="all"||F.prot!=="all")?' ·  on':'')+'</button>'+
+  '<select id="fsort" aria-label="Sort by">'+opt("update","Sort by: Last Update",F.sort)+opt("state","Sort by: Status",F.sort)+opt("id","Sort by: Pond ID",F.sort)+opt("do","Sort by: Lowest DO",F.sort)+opt("area","Sort by: Size",F.sort)+'</select>'+((F.more||F.dev!=="all"||F.prot!=="all")?'<div class="morefilters">'+'<select id="fdv" aria-label="Device freshness">'+opt("all","Devices",F.dev)+opt("fresh","Fresh",F.dev)+opt("stale","Stale",F.dev)+opt("silent","Silent",F.dev)+opt("tamper","Tamper or GPS alert",F.dev)+opt("lowbat","Low battery",F.dev)+'</select>'+
+  '<select id="fpr" aria-label="Night guard and auto aerator">'+opt("all","Protection",F.prot)+opt("ng","Night guard",F.prot)+opt("ar","Auto aerator",F.prot)+'</select>'+'</div>':'')+'</div>';
  var body;
  {
   var trs=vis.map(function(p,i){var sel=p.id===F.sel,fr=fresh(p.nodes[0].seen);
@@ -486,9 +487,9 @@ function viewPonds(){
    '<td class="c-a"><div>'+ha(p)+' ha</div><div class="psub">'+p.district+'</div></td><td>'+spill(p)+'</td><td>'+wq(p)+'</td><td>'+tpill(p)+'</td><td>'+nodePill(p)+'</td>'+
    '<td class="c-u'+(fr!=="fresh"?" "+fr:"")+'">'+ago(p)+(fr!=="fresh"?'<div class="psub">'+(fr==="stale"?"Stale: one upload missed":"Silent: alert sent")+'</div>':"")+'</td><td class="c-k"><button class="rowbtn" data-pond="'+p.id+'" aria-label="Open details for '+p.id+'">'+ic("more")+'</button></td></tr>'}).join("");
   var cards=vis.map(function(p){return '<button class="pcard'+(p.id===F.sel?" sel":"")+'" data-pond="'+p.id+'"><div><b>'+p.id+'</b><div class="psub">'+esc(speciesLine(p))+' · '+ha(p)+' ha · '+p.district+'</div></div>'+spill(p)+'<div class="meta"><span>In range '+(p.inr==null?"—":p.inr+"%")+'</span>'+tpill(p)+nodePill(p)+'<span>'+ago(p)+(fresh(p.nodes[0].seen)!=="fresh"?" ("+fresh(p.nodes[0].seen)+")":"")+'</span></div></button>'}).join("");
-  var pager='<div class="pager"><span>'+(rows.length?"Showing "+(from+1)+"–"+Math.min(from+PER,rows.length)+" of "+rows.length:"No ponds match")+' · demo clock '+hh(minutes)+', simulated data · <button class="linkbtn" data-clock>'+(minutes<8*60?"show afternoon":"show dawn (05:10)")+'</button></span><span class="sp"></span><button class="pbtn" data-page="'+(F.page-1)+'"'+(F.page<=1?" disabled":"")+'>Previous</button><span>Page '+F.page+' of '+pages+'</span><button class="pbtn" data-page="'+(F.page+1)+'"'+(F.page>=pages?" disabled":"")+'>Next</button></div>';
+  var pager='<div class="pager"><span>'+(rows.length?"Showing "+(from+1)+"–"+Math.min(from+PER,rows.length)+" of "+rows.length:"No ponds match")+' · <button class="linkbtn" data-clock>'+(minutes<8*60?"show afternoon":"show dawn (05:10)")+'</button></span><span class="sp"></span><button class="pbtn" data-page="'+(F.page-1)+'"'+(F.page<=1?" disabled":"")+'>Previous</button><span>Page '+F.page+' of '+pages+'</span><button class="pbtn" data-page="'+(F.page+1)+'"'+(F.page>=pages?" disabled":"")+'>Next</button></div>';
   var tip='<button type="button" class="tip" aria-label="About the readings in range column" aria-describedby="tipRange">'+ic("info","s16")+'<span class="tipbox" role="tooltip" id="tipRange">Share of this pond\'s readings in the last 24 h that were inside the range for its stocked species: oxygen above the warn level, pH 6.5–8.5, temperature in the species range. Missing readings are not counted. This is not a health score.</span></button>';
-  body='<div class="tcard"><div class="tw resp" data-keep="tw" tabindex="0" role="region" aria-label="Ponds, scrollable table"><table><colgroup><col class="w-n"><col class="w-p"><col class="w-a"><col class="w-s"><col class="w-q"><col class="w-t"><col class="w-d"><col class="w-u"><col class="w-k"></colgroup><thead><tr><th class="c-n">#</th><th>Pond</th><th>Area</th><th>Status</th><th>Readings in range'+tip+'</th><th title="Direction of dissolved oxygen over the last 3 hours">Trend</th><th>Devices</th><th>Last Update</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+
+  body='<div class="tcard"><div class="tw resp" data-keep="tw" tabindex="0" role="region" aria-label="Ponds, scrollable table"><table><colgroup><col class="w-n"><col class="w-p"><col class="w-a"><col class="w-s"><col class="w-q"><col class="w-t"><col class="w-d"><col class="w-u"><col class="w-k"></colgroup><thead><tr><th class="c-n">#</th><th>Pond</th><th>Area</th><th>Status</th><th>Readings within range · 24h'+tip+'</th><th title="Direction of dissolved oxygen over the last 3 hours">Trend</th><th>Devices</th><th>Last Update</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+
    (trs||'<tr><td colspan="9" class="emptyrow">No ponds match these filters.</td></tr>')+'</tbody></table></div><div class="cardlist">'+cards+'</div>'+pager+'</div>'}
  return head("Ponds")+'<div class="kpi-row">'+kpis(true)+'</div>'+
   tb+body}
@@ -549,10 +550,10 @@ function viewDevices(){var due=P.map(function(p){return {p:p,clean:(p.idx*3)%9-1
  var pg=pgr("dpage",DF,nodes.length,DPER,"nodes");
  var pill=function(k,chipHtml,n){return '<button data-df="'+k+'" aria-pressed="'+(DF.fresh===k)+'">'+chipHtml+'<b>'+n+'</b><span class="sr"> nodes</span></button>'};
  var summary='<div class="dist" role="group" aria-label="Filter nodes by freshness">'+pill("fresh",fchip("fresh"),cnt("fresh"))+pill("stale",fchip("stale"),cnt("stale"))+pill("silent",fchip("silent"),cnt("silent"))+
-  pill("tamper",'<span class="chip s-device">'+ic("shield","s14")+'Tamper</span>',cnt("tamper"))+pill("lowbat",'<span class="chip s-device">'+ic("battlow","s14")+'Low battery</span>',cnt("lowbat"))+'</div>';
+  pill("tamper",'<span class="chip s-device">'+ic("shield","s14")+'Fault: moved or opened</span>',cnt("tamper"))+pill("lowbat",'<span class="chip s-device">'+ic("battlow","s14")+'Maintenance: low battery</span>',cnt("lowbat"))+'</div>';
  var trs=nodes.slice(pg.from,pg.to).map(function(r){var p=r.p,n=r.n,hub=n.role==="hub",note;
   if(hub&&p.tamper)note=esc(tamperLine(p));
-  else if(r.fr==="silent")note=hub?"Alert sent to the owner and technician. If still powered, the hub keeps up to 7 days of readings and resends them.":"Reaches the cloud through the hub, which is silent.";
+  else if(r.fr==="silent")note=hub?"Technician: "+D.TECH[p.district]+". If still powered, the hub keeps up to 7 days of readings and resends them.":"Reaches the cloud through the hub, which is silent.";
   else if(r.fr==="stale")note="One upload missed. A second miss (about 30 min) raises the silent-hub alert.";
   else if(r.low)note="Battery below 20%: replacement on the next visit.";else note="";
   var smp=hub?(p.state==="offline"?"Last known: every 5 min":sampling(p).l+" · uploads every 15 min"):"Every 5 min, passed to the hub (ESP-NOW)";
@@ -568,6 +569,7 @@ function viewDevices(){var due=P.map(function(p){return {p:p,clean:(p.idx*3)%9-1
 var C={scope:"pond",district:"Mymensingh",pond:"PD-105",type:"Advice",text:""};
 function recipients(){return C.scope==="all"?P:C.scope==="district"?P.filter(function(p){return p.district===C.district}):P.filter(function(p){return p.id===C.pond})}
 var MF={type:"all",district:"all"};
+function ckey(){return recipients().length+'|'+C.text+'|'+C.scope+C.pond+C.district+C.type}
 function viewMessages(){var rc=recipients(),msgs=D.MESSAGES.filter(function(m){return (MF.type==="all"||m.t===MF.type)&&(MF.district==="all"||m.scope.indexOf(MF.district)>=0||m.scope.indexOf("All 50")===0)});
  return head("Messages")+
  '<div class="split"><div class="card"><h2>Compose</h2><label for="cs" style="margin-top:0">Recipients</label><div class="toolbar" style="margin:0"><select id="cs"><option value="pond"'+(C.scope==="pond"?" selected":"")+'>One pond</option><option value="district"'+(C.scope==="district"?" selected":"")+'>A district</option><option value="all"'+(C.scope==="all"?" selected":"")+'>All 50 ponds</option></select>'+
@@ -575,9 +577,9 @@ function viewMessages(){var rc=recipients(),msgs=D.MESSAGES.filter(function(m){r
  (C.scope==="district"?'<select id="cd" aria-label="District">'+Object.keys(D.DISTRICTS).map(function(d){return '<option'+(C.district===d?" selected":"")+'>'+d+'</option>'}).join("")+'</select>':"")+'</div>'+
  '<label>Type</label><div class="seg" id="ct">'+["Advice","Warning","Device visit","General"].map(function(t){return '<button data-t="'+t+'" class="'+(C.type===t?"on":"")+'">'+t+'</button>'}).join("")+'</div>'+
  '<label for="cx">Message (Bangla)</label><textarea id="cx" placeholder="বার্তা লিখুন…" lang="bn">'+esc(C.text)+'</textarea>'+
- '<div class="small muted" style="margin-top:var(--sp-2)">'+rc.length+' pond'+(rc.length===1?"":"s")+' · SMS + in-app'+(C.type==="Warning"?" + voice call":"")+(rc.length>10?' · <b>needs confirmation (&gt;10 ponds)</b>':"")+'</div>'+
+ '<div class="small muted" style="margin-top:var(--sp-2)">'+'<b>'+rc.length+' pond'+(rc.length===1?"":"s")+'</b> will receive this in the FinSight app. SMS'+(C.type==="Warning"?" and voice calls are":" is")+' not connected yet.</div>'+
  '<label>SMS preview</label><div class="sms">[Message from Admin] '+(esc(C.text)||"…")+'</div>'+
- '<div style="margin-top:var(--sp-4);display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap"><button class="btn btn-primary" id="send">Send message</button> <span class="muted small">Chemical / treatment advice must be approved by a fisheries officer.</span></div></div>'+
+ '<div style="margin-top:var(--sp-4);display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">'+((C.confirm&&C.ck===ckey())?'<span class="small"><b>Send to '+rc.length+' pond'+(rc.length===1?"":"s")+'?</b></span><button class="btn btn-primary" id="send">Yes, send</button><button class="btn" id="sendCancel">Cancel</button>':'<button class="btn btn-primary" id="send">Send to '+rc.length+' pond'+(rc.length===1?"":"s")+'</button>')+' <span class="muted small">Chemical / treatment advice must be approved by a fisheries officer.</span></div></div>'+
  '<div class="card"><h2>Sent</h2><div class="toolbar">'+selH("mft","Message type",MF.type,[["all","All types"],["Advice","Advice"],["Warning","Warning"],["Device visit","Device visit"],["General","General"]])+selH("mfd","District",MF.district,distOpts())+'</div>'+(msgs.length?"":'<p class="muted">No messages match these filters.</p>')+msgs.map(function(m){return '<div class="sentrow"><div><span class="tag main">'+m.t+'</span> <b>'+m.scope+'</b> <span class="muted small">· '+m.when+' · '+m.who+'</span></div><div lang="bn" style="margin:var(--sp-1) 0">'+esc(m.text)+'</div><div class="muted small">SMS '+m.sms+' · In-app '+m.inapp+(m.voice!=="—"?" · Voice "+m.voice:"")+(m.reply?' · Reply: <i lang="bn">'+esc(m.reply)+'</i>':"")+'</div></div>'}).join("")+'</div></div>'}
 /* species tables: every cell stays on one line (>=1024 px); long text sits in a keyboard-operable popover button; stacked cards on phones */
 function tipT(id,label,text){return '<button type="button" class="tip ttip" aria-label="'+esc(label)+'" aria-describedby="'+id+'">'+ic("info","s16")+'<span class="tipbox" role="tooltip" id="'+id+'">'+esc(text)+'</span></button>'}
@@ -608,16 +610,16 @@ function pondMap(p){var dots=p.nodes.map(function(n,i){var s=i===0?p.state:(p.st
 function freshCard(p){var n=p.nodes[0],k=fresh(n.seen),sm=sampling(p);
  return '<div class="card"><h3>Data &amp; sampling</h3><dl class="dlist"><dt>Last update</dt><dd>'+fchip(k)+' <span class="muted">'+fmtAge(n.seen)+' ago</span></dd><dt>Sampling</dt><dd>'+esc(sm.l)+'</dd><dt>Upload</dt><dd>Every 15 min; at once if an alarm level is crossed</dd><dt>Buffer</dt><dd>7 days of readings are kept on the hub if the network is down</dd></dl><p class="small muted" style="margin:var(--sp-3) 0 0">'+esc(bufNote(p))+'</p></div>'}
 function tamperCard(p){var t=p.tamper;if(!t)return "";var x=TK[t.k],gps=t.k==="gps";
- return '<div class="card sline s-device" role="group" aria-label="'+(gps?"Hub location alert":"Hub tamper alert")+'">'+ic(gps?"pin":"shield","s20")+'<div><b>'+(gps?"Hub location changed (optional GPS).":"Tamper alert: "+x.l+".")+'</b> <span>'+esc(tamperLine(p))+'.</span><div class="muted small" style="margin-top:var(--sp-1)">'+(gps?"GPS shows the last known location. It is a hint only: the signal is weak under metal or in a bag.":"SMS and voice call went to the owner when it happened"+(p.state==="offline"?", then the hub went silent":"")+". Technician "+D.TECH[p.district]+" was notified.")+' Sensors cannot tell who did it. A hub that is smashed instantly may go silent before it can send this message: the silent-hub alert follows after about 30 min at the latest.</div>'+
-  '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-msg="'+p.id+'" aria-label="Message owner of '+p.id+'">Message owner</button><button class="btn sm" data-toast="Calling technician '+esc(D.TECH[p.district])+' (demo)">Call technician</button></div></div></div>'}
+ return '<div class="card sline s-device" role="group" aria-label="'+(gps?"Hub location alert":"Hub tamper alert")+'">'+ic(gps?"pin":"shield","s20")+'<div><b>'+(gps?"Hub location changed (optional GPS).":"Tamper alert: "+x.l+".")+'</b> <span>'+esc(tamperLine(p))+'.</span><div class="muted small" style="margin-top:var(--sp-1)">'+(gps?"GPS shows the last known location. It is a hint only: the signal is weak under metal or in a bag.":"Recorded with a timestamp"+(p.state==="offline"?", then the hub went silent":"")+". Technician for "+p.district+": "+D.TECH[p.district]+".")+' Sensors cannot tell who did it. A hub that is smashed instantly may go silent before it can send this message: the silent-hub alert follows after about 30 min at the latest.</div>'+
+  '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-msg="'+p.id+'" aria-label="Message owner of '+p.id+'">Message owner</button><button class="btn sm" data-toast="Technician for '+esc(p.district)+': '+esc(D.TECH[p.district])+'">Technician contact</button></div></div></div>'}
 function ngArmed(){var h=nowM()/60;return h>=18||h<6}
 function guardCard(p){var g=p.guard;if(!g)return "";var armed=ngArmed(),run=g.ar&&p.state==="critical",ngl=g.ngLast,arl=g.arLast;
  return '<div class="card"><h3>'+ic("moon","s16")+' Night guard'+(g.ar?' &amp; automatic aerator':'')+'</h3><div class="muted small" style="margin:0 0 var(--sp-3)">Pilot module for ponds with a poisoning history ('+esc(g.hist)+'). Not part of the standard hub.</div>'+
  '<dl class="dlist"><dt>Night guard</dt><dd><span class="chip '+(armed?"s-normal":"s-offline")+'">'+ic(armed?"moon":"sun","s14")+(armed?"Armed":"Standby")+'</span> '+(armed?"since 18:00. Siren and light on the bank, SMS and voice call if someone walks up.":"Arms itself after dark (about 18:00 to 06:00).")+'</dd>'+
- '<dt>Last triggered</dt><dd>'+histWhen({d:ngl.d,t:ngl.t})+': siren and light on, SMS and voice call to the owner, event saved with a timestamp.</dd>'+
+ '<dt>Last triggered</dt><dd>'+histWhen({d:ngl.d,t:ngl.t})+': siren and light on, event saved with a timestamp.</dd>'+
  (g.ar?'<dt>Auto aerator</dt><dd><span class="chip '+(run?"s-critical":"s-normal")+'">'+ic("fan","s14")+(run?"Running":"Standby")+'</span> '+(run?"Started automatically at "+hh(minutes-p.since)+" when oxygen fell below this pond's critical level ("+p.crit+" mg/L). It runs for a set time (2 h), then reports by SMS.":"Starts by itself if oxygen falls below this pond's critical level ("+p.crit+" mg/L) or falls fast, runs for a set time (2 h), then reports by SMS.")+'</dd>'+
  '<dt>Last started</dt><dd>'+histWhen({d:arl.d,t:arl.t})+' at DO '+arl.doAt+' mg/L, ran '+(arl.mins/60)+' h.</dd>':'<dt>Auto aerator</dt><dd>Not fitted. This pond has the night guard only.</dd>')+'</dl>'+
- '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-toast="Night guard paused for 2 hours (demo)">I\'m at the pond</button>'+(run?'<button class="btn sm" data-toast="Switch-off request sent to the hub (demo)">Switch aerator off</button>':"")+'</div>'+
+ '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-toast="Night guard paused for 2 hours">I\'m at the pond</button>'+(run?'<button class="btn sm" data-toast="Switch-off request recorded. The monitoring device has not confirmed it.">Switch aerator off</button>':"")+'</div>'+
  '<p class="small muted" style="margin:var(--sp-3) 0 0">Limits: water sensors see poison only after it is in the water and cannot tell who did it. The night guard acts before that. Expect false alarms (dogs, cattle, family) and a few weeks of tuning per site. The aerator helps with low oxygen; it does not neutralise poison. A manual override switch stays on site.</p></div>'}
 function todoCard(p){if(p.state==="normal")return "";var a=alertType(p),ex=alertExtras(p),bn=todoOf(a.x,p,"bn"),nt=adminNote(p);
  return '<div class="card todo-card"><h3>What to do now</h3><p class="todo-t">'+esc(todoOf(a.x,p))+'</p>'+(bn?'<p class="todo-bn" lang="bn">'+esc(bn)+'</p>':"")+
@@ -636,7 +638,7 @@ function detailBody(p){
  var chartCard='<div class="card chart-card"><div class="hd"><h3>Water Quality Trend</h3>'+
   '<select class="mini" id="fparam" aria-label="Parameter">'+Object.keys(PAR).map(function(k){return '<option value="'+k+'"'+(F.param===k?" selected":"")+'>'+PAR[k].l+(PAR[k].u?" ("+PAR[k].u+")":"")+'</option>'}).join("")+'</select>'+
   (d==null?"":'<span class="chg'+cc+'" title="Change from the start to the end of the selected range">'+ic(dir,"s14")+(d>0?"+":"")+d+' '+par.u+' ('+ri.short+')</span>')+'</div>'+
-  rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Simulated demo data · hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
+  rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
  
  var note='<div class="card note"><div class="nic">'+ic("pulse","s24")+'</div><div class="nt"><h3>Monitoring note</h3><p>'+esc(shortNote(p))+'</p></div><button class="nbtn" data-more aria-expanded="'+F.more+'">'+(F.more?"Hide details":"View details")+'</button></div>';
  var h=mets+chartCard+todoCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
@@ -709,7 +711,7 @@ function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",m=h.
 function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-tbl","data-df","data-prot"];
  for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}return null}
 function hcOn(){return document.documentElement.dataset.contrast==="high"}
-function footer(){return '<footer class="pgfoot">Demo only. Simulated data. Species thresholds are pending expert review (BFRI / fisheries officers). Built to blueprint rev 4 (26 Nov 2026). <button type="button" class="linkbtn cbtn" data-contrast-btn aria-pressed="'+hcOn()+'">Accessible colours: '+(hcOn()?"On":"Off")+'</button></footer>'}
+function footer(){return '<footer class="pgfoot">Species limits are drafts pending expert review. <button type="button" class="linkbtn cbtn" data-contrast-btn aria-pressed="'+hcOn()+'">Accessible colours: '+(hcOn()?"On":"Off")+'</button></footer>'}
 function render(force){var f=document.activeElement;closeAM();if(!force&&f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.closest("#main"))return;
  var keep=f&&f.id==="fq"?f.selectionStart:null,fk=fkey(f),sc=window.scrollY,ks={};$$("[data-keep]").forEach(function(e){ks[e.dataset.keep]=[e.scrollTop,e.scrollLeft]});
  if(f&&f.id==="fparam")f=null;
@@ -724,9 +726,9 @@ function ackToast(){P.forEach(function(p){var a=p.ackBy,k=a&&p.ack?a.at+":"+a.by
 var MSG0=D.MESSAGES.slice();
 function fmtMsg(m){var rd=Core.readAt(m.id)!=null?m.pids.filter(function(x){return x==="PD-103"||x==="PD-142"}).length:0,pd=P.filter(function(x){return x.id===m.pond})[0],
  sc=m.scope==="all"?"All 50 ponds":m.scope==="district"?"District: "+m.district:"Pond "+m.pond+(pd?" ("+pd.district+")":"");
- return {id:m.id,d:m.at<0?-1:0,t:m.type,when:(m.at<0?"Yesterday ":"Today ")+hh(m.at),who:"Admin",scope:sc,n:m.n,text:m.text,sms:"queued "+m.n+"/"+m.n,inapp:rd+"/"+m.n+" read",voice:m.type==="Warning"?"calls queued":"—",reply:""}}
+ return {id:m.id,d:m.at<0?-1:0,t:m.type,when:(m.at<0?"Yesterday ":"Today ")+hh(m.at),who:"Admin",scope:sc,n:m.n,text:m.text,sms:"not sent",inapp:"saved for "+m.n+" · "+rd+" read",voice:m.type==="Warning"?"not placed":"—",reply:""}}
 function syncMsgs(){var cm=Core.msgs(),o=[];for(var i=cm.length-1;i>=0;i--)o.push(fmtMsg(cm[i]));D.MESSAGES=o.concat(MSG0)}
-function clockTxt(){return (Core.live()?"Dhaka time ":"Demo clock ")+hh(minutes)}
+function clockTxt(){return (Core.live()?"Dhaka time ":"Clock ")+hh(minutes)}
 function tick(kind){minutes=Core.now();syncMsgs();evalAll();$("#clock").textContent=clockTxt();
  if(kind!=="tick"){ackToast();render();if(drawerId)renderDrawer();return}
  if(AM.btn)return;
@@ -766,6 +768,7 @@ document.addEventListener("click",function(e){var t=e.target,el;
  if(t.closest("#drawer .x")||t.id==="scrim"){closeDrawer();return}
  if((el=t.closest("[data-rng]"))){var Rg=RS[el.dataset.rc];Rg.range=el.dataset.rng;if(Rg.range==="custom"&&!Rg.from){Rg.from=isoD(-13);Rg.to=isoD(0)}if(el.dataset.rc==="dr")renderDrawer();else render(true);return}
  if((el=t.closest("[data-tbl]"))){TBL[el.dataset.tbl]=!TBL[el.dataset.tbl];if(el.dataset.tbl==="dr")renderDrawer();else render(true);return}
+ if((el=t.closest("[data-morefilt]"))){F.more=!F.more;render(true);return}
  if((el=t.closest("[data-kdev]"))){F.dev=el.dataset.kdev;F.state="all";F.prot="all";F.page=1;location.hash="#/ponds";return}
  if((el=t.closest("[data-prot]"))){F.prot=el.dataset.prot;F.state="all";F.dev="all";F.page=1;location.hash="#/ponds";return}
  if((el=t.closest("[data-df]"))){DF.fresh=DF.fresh===el.dataset.df?"all":el.dataset.df;DF.page=1;render(true);return}
@@ -785,6 +788,7 @@ document.addEventListener("click",function(e){var t=e.target,el;
  if((el=t.closest("[data-go]"))){F.state=el.dataset.state;F.page=1;location.hash="#/"+el.dataset.go;return}
  if((el=t.closest("[data-page]"))){F.page=+el.dataset.page;F.jump=false;render(true);return}
  if((el=t.closest("#ct button"))){C.type=el.dataset.t;render(true);return}
+ if(t.closest("#sendCancel")){C.confirm=false;render(true);return}
  if(t.closest("#send")){send();return}
  if(t.closest("[data-contrast-btn]")){var h=document.documentElement,hn=h.dataset.contrast==="high"?"default":"high";h.dataset.contrast=hn;try{localStorage.setItem("aq-contrast",hn)}catch(_){}document.querySelectorAll("[data-contrast-btn]").forEach(function(b){b.setAttribute("aria-pressed",hn==="high");b.textContent="Accessible colours: "+(hn==="high"?"On":"Off")});toast("Accessible colours "+(hn==="high"?"on":"off"));return}
  if(t.closest("#themeBtn")||t.closest("[data-theme-btn]")){var d=document.documentElement,n=d.dataset.theme==="dark"?"light":"dark";d.dataset.theme=n;try{localStorage.setItem("pg-theme",n)}catch(_){}Core.setUI({theme:n});setThemeIcon();closeMore();return}
@@ -844,9 +848,9 @@ function messageOwner(id){var p=P.filter(function(x){return x.id===id})[0];if(!p
  pendingTop=true;toast("Message to "+p.farmer+" is ready to review. Nothing is sent yet.");
  if(location.hash==="#/messages")route();else location.hash="#/messages"}
 function send(){if(!C.text.trim()){toast("Write a message first");$("#cx").focus();return}var rc=recipients();
- if(rc.length>10&&!window.confirm("Send to "+rc.length+" ponds? Every message is logged with sender, time and recipients."))return;
+ if(!(C.confirm&&C.ck===ckey())){C.confirm=true;C.ck=ckey();render(true);return}C.confirm=false;
  Core.sendMessage({scope:C.scope,pond:C.pond,district:C.district,type:C.type,text:C.text});
- C.text="";toast("Queued: SMS + in-app to "+rc.length+" pond"+(rc.length===1?"":"s")+(C.type==="Warning"?" + voice calls":"")+" (demo – nothing is actually sent)");render(true)}
+ C.text="";toast("Message saved for "+rc.length+" pond"+(rc.length===1?"":"s")+" in the app. SMS and voice calls are not connected.");render(true)}
 window.addEventListener("hashchange",route);
 window.addEventListener("resize",function(){closeAM()});
 window.addEventListener("scroll",function(){if(AM.btn&&Date.now()-AM.t>300)closeAM()},true);   /* the 300 ms guard ignores the scroll event that follows scrolling the button into view */

@@ -7,7 +7,7 @@ const fails = [], passes = [];
 function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? "" : "  -> " + (detail || ""))); }
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); let pg = await ctx.newPage();
-  pg.on("pageerror", e => fails.push("PAGE ERROR " + e.message));
+  pg.on("pageerror", e => fails.push("PAGE ERROR " + e.message + " | " + String(e.stack || "").split("\n").slice(1, 4).join(" ")));
   await pg.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const open = async () => { await pg.goto(BASE); await pg.waitForFunction(() => window.frames[0] && frames[1] && frames[0].PG && frames[0].PG.debug && frames[1].FS21, null, { timeout: 15000 }); await pg.waitForTimeout(300); };
   const F = () => ({ a: pg.frames().find(f => /admin/.test(f.url())), f: pg.frames().find(f => /farmer/.test(f.url())), t: pg.mainFrame() });
@@ -116,7 +116,12 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const after = [await adm("PD-103"), await far("PD-103")];
   ok("S11 after reload admin still Critical", after[0].state === before[0].state && after[0].state === "critical", JSON.stringify([before[0].state, after[0].state]));
   ok("S11 after reload farmer still Critical with same incident", after[1].state === "critical" && after[1].open.join() === before[1].open.join(), JSON.stringify([before[1], after[1]]));
-  ok("S11 acknowledgement survives reload", true);
+  await C("FinSightCore.scenario('PD-103','critical')"); await settle();
+  await F().f.evaluate(() => { const E = FS21.state.EVAL["PD-103"]; FinSightCore.ackIncs(E.open.filter(x => FinSightCore.incNeedsAck(x)).map(x => x.id ? x : x), "farmer", "farmer"); }).catch(() => {});
+  await C("FinSightCore.ackPond('PD-103','admin','admin')"); await settle();
+  const ack0 = await core(C2 => !!C2.ackOf("PD-103")); await open(); await settle();
+  const ack1 = await core(C2 => !!C2.ackOf("PD-103"));
+  ok("S11 acknowledgement survives reload", ack0 && ack1, JSON.stringify([ack0, ack1]));
 
   /* S12 two tabs */
   const p2 = await ctx.newPage(); await p2.route(/fonts\.(googleapis|gstatic)/, r => r.abort()); await p2.goto(BASE + "farmer/index.html"); await p2.waitForTimeout(1200);
@@ -125,6 +130,38 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await C("FinSightCore.scenario('PD-103','normal')"); await p2.waitForTimeout(900);
   const s3 = await p2.evaluate(() => { return FinSightCore.status(FinSightCore.pond("PD-103")).state; });
   ok("S12 a change in one tab reaches the other", s3 === "normal", s3);
+
+  /* S13 tokens: both apps resolve the same semantic colours and radius from core/tokens.css */
+  await C("FinSightCore.scenario('PD-103','normal')"); await settle();
+  const tok = async fr => fr.evaluate(() => { const g = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toLowerCase(); return ["--crit", "--warn", "--watch", "--ok", "--dev", "--off", "--c-do", "--c-ph", "--c-temp", "--c-ec", "--r-card", "--sage"].map(g).join("|"); });
+  const ta = await tok(F().a), tf = await tok(F().f);
+  ok("S13 admin and farmer share status, chart and radius tokens", ta === tf && !/(^|\|)\|/.test(ta), ta + " vs " + tf);
+  ok("S13 botanical chart palette and 12px radius", /#456142/.test(ta.split("|")[6]) && ta.split("|")[10] === "12px", ta);
+  ok("S13 sage primitive is #789575", ta.split("|")[11] === "#789575", ta);
+
+  /* S14 copy: no simulator wording or fake delivery claims inside either app */
+  const aBody = await F().a.evaluate(async () => { const out = []; for (const h of ["#/", "#/ponds", "#/alerts", "#/devices", "#/messages", "#/species", "#/analytics"]) { location.hash = h; await new Promise(r => setTimeout(r, 350)); out.push(document.body.innerText); } return out.join("\n"); });
+  ok("S14 admin has no simulator or demo wording", !/simulat|demo|synthetic|nothing is (actually )?sent/i.test(aBody), (aBody.match(/.{30}(simulat|demo|synthetic).{20}/i) || [""])[0]);
+  ok("S14 admin makes no 'technician notified' or 'SMS sent' claim", !/technician[^.]{0,30}notified|SMS sent|voice call placed/i.test(aBody), (aBody.match(/[\s\S]{40}(notified|SMS sent|voice call placed)[\s\S]{30}/i) || [""])[0]);
+  ok("S14 admin KPI labels: Total ponds, Need attention, Open incidents, Offline devices", /Total ponds/.test(aBody) && /Need attention/.test(aBody) && /Open incidents/.test(aBody) && /Offline devices/.test(aBody), "");
+  const fBody = await F().f.evaluate(async () => { const out = []; for (const h of ["#/", "#/pond/PD-103", "#/data/PD-103", "#/alerts", "#/messages", "#/settings"]) { location.hash = h; await new Promise(r => setTimeout(r, 350)); out.push(document.body.innerText); } return out.join("\n"); });
+  ok("S14 farmer has no 'Demo: nothing is sent' line", !/Demo: nothing is sent/i.test(fBody), "");
+  ok("S14 farmer uses 'monitoring device', not 'hub'", !/\bhub\b/i.test(fBody), (fBody.match(/.{20}\bhub\b.{20}/i) || [""])[0]);
+
+  /* S15 messages: recipient count, explicit confirmation, honest delivery states */
+  const m1 = await F().a.evaluate(async () => { location.hash = "#/messages"; await new Promise(r => setTimeout(r, 400)); document.querySelector("#cx").value = "পরীক্ষা বার্তা"; document.querySelector("#cx").dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#send").click(); await new Promise(r => setTimeout(r, 300)); return { txt: document.querySelector("#main").innerText, confirm: !!document.querySelector("#sendCancel") }; });
+  ok("S15 first Send asks for confirmation with a recipient count", m1.confirm && /Send to \d+ pond/.test(m1.txt), m1.txt.slice(0, 200));
+  ok("S15 compose states what is and is not delivered", /not connected/i.test(m1.txt), "");
+  await F().a.evaluate(async () => { document.querySelector("#send").click(); await new Promise(r => setTimeout(r, 300)); });
+  const m2 = await F().a.evaluate(() => document.querySelector("#main").innerText);
+  ok("S15 sent log shows SMS 'not sent' and in-app 'saved'", /SMS not sent/.test(m2) && /saved for/.test(m2), m2.slice(-300));
+
+  /* S16 layout: no horizontal overflow at 320, 390 and 1440 */
+  for (const [w, url] of [[320, "farmer/index.html"], [390, "farmer/index.html"], [1440, "admin/index.html"], [1440, ""]]) {
+    const p3 = await ctx.newPage(); await p3.setViewportSize({ width: w, height: 900 }); await p3.route(/fonts\.(googleapis|gstatic)/, r => r.abort()); await p3.goto(BASE + url); await p3.waitForTimeout(1500);
+    const o = await p3.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok(`S16 no horizontal overflow at ${w}px on /${url}`, o <= 1, "overflow " + o); await p3.close();
+  }
 
   console.log(passes.map(x => "PASS " + x).join("\n")); console.log(fails.map(x => "FAIL " + x).join("\n"));
   console.log(`\n${passes.length} passed, ${fails.length} failed`);

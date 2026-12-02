@@ -4,9 +4,17 @@ One static site that runs the FinSight admin dashboard and the FinSight farmer a
 
 - `index.html`, `shell.js`, `shell.css`: the simulator page (side by side view, mobile tabs). The controls are a floating panel opened from **Show controls** in the top bar (closed by default, Esc closes it), so the two apps use the full width. The current clock time is always shown in the top bar. On phones the controls are their own tab.
 - `core/sim-core.js`: the shared core. Demo clock (Live Dhaka time or Manual; play, pause, speed), scenario log, the reading formula, the status rules (Critical, Warning, Watch, Device issue, Offline), acknowledgements, admin messages and read receipts. State lives in localStorage and is announced with BroadcastChannel, so tabs and iframes stay in step.
+- `core/engine.js`: the shared monitoring engine. One implementation of species limits, incidents (`INC-<pond>-<code>-<time>`), recovery confirmation (4 normal readings over 45 min), reading-gap rules and device incidents. Admin and farmer both call it, so they cannot disagree.
+- `core/tokens.css`: the shared design tokens (brand primitives, status colours, botanical chart palette, 12px card radius, chart rules, motion). Both apps load it before their own CSS.
 - `data/data.js`: the single shared data set (50 invented ponds, species and thresholds, messages, history). Both apps load it.
 - `admin/`: the admin dashboard (from ccda/dashboard), patched to read the core.
 - `farmer/index.html`: the farmer app (from v21.1), patched to read the same core. It shows ponds PD-103 and PD-142 (owner Monir Bepari).
+
+## Tests
+`python3 -m http.server 8765` then `NODE_PATH=$(npm root -g) node tests/sync.spec.js` (needs Playwright). Checks that both apps agree on status, incident IDs, acknowledgements, recovery, species pH limits, messages and persistence, share the same tokens, carry no simulator wording or fake delivery claims, and do not overflow at 320, 390 and 1440 px.
+
+## What the prototype does not do
+No real SMS, voice calls or push, no real devices, no sign-in or pond authorisation, no sync between phones (state is kept in the browser). These need a backend and field work. Species limits are drafts pending expert review, and the Bangla needs a native review.
 
 ## Changes to the two apps
 - Admin: readings, status, battery, tamper, "last seen", acknowledgement, messages and the clock come from the core. Status rules are unchanged.

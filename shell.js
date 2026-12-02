@@ -97,7 +97,8 @@
       '<div class="sx-note">' + esc(p.farmer) + ", " + esc(p.upazila) + ", " + esc(p.district) + " · " + esc(p.mixName) + " · last reading " + (st.seen < 120 ? Math.round(st.seen) + " min" : Math.round(st.seen / 60) + " h") + " ago</div>" +
       '<div class="sx-note">' + (FARM.indexOf(p.id) >= 0 ? "This pond is in the farmer app." : "Not in the farmer app: watch the admin dashboard.") + "</div>";
     $("#sxShowFarmer").disabled = FARM.indexOf(p.id) < 0;
-    $("#sxLimits").textContent = "Warning below " + p.warn + " mg/L, Critical below " + p.crit + " mg/L, pH 6.5–8.5. Watch within 0.6 mg/L above the warning level.";
+    var pr = null; try { pr = Core.profileOf(p.id); } catch (x) {}
+    $("#sxLimits").textContent = pr && pr.warn != null ? "Limits for this pond's species mix: oxygen Warning below " + pr.warn + " mg/L, Critical below " + pr.crit + " mg/L" + (pr.phLo != null ? ", pH " + pr.phLo + "–" + pr.phHi : "") + ". Temperature is shown but does not change the status." : "Limits follow the species mix of the selected pond. Temperature does not change the status.";
     if (!dragging) SL.forEach(function (s) { var k = s[0], el = $("#sl-" + k); if (el && document.activeElement !== el) { el.value = r[k]; $("#o-" + k).textContent = fmtV(k, r[k]); } });
     var a = Core.ackOf(p.id);
     $("#sxAckNote").textContent = a ? "Acknowledged " + (a.by === "farmer" ? "by the farmer in the app" : "by the admin") + " at " + hh(a.at) + "." : (st.state === "normal" ? "Nothing to acknowledge on this pond." : "Not acknowledged yet.");
@@ -116,6 +117,8 @@
         var adminWater = a.water === "device" ? "normal" : a.water, off = a.state === "offline";
         var same = off || adminWater === fw;
         rows += '<div class="ar"><span>Water status</span><span class="v' + (same ? "" : " bad") + '">' + (same ? "Same in both" : "Differs") + "</span></div>";
+        var ai = (a.inc || []).slice().sort().join(","), fi = ""; try { fi = Core.openIncs(p.id).map(function (i) { return i.id; }).sort().join(","); } catch (x) {}
+        rows += '<div class="ar"><span>Incident IDs</span><span class="v' + (ai === fi ? "" : " bad") + '">' + (ai === fi ? "Same in both" : "Differs") + "</span></div>";
       }
     } else rows += '<div class="sx-note">Pick PD-103 or PD-142 to compare with the farmer app.</div>';
     $("#sxAgree").innerHTML = rows;

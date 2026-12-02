@@ -1,0 +1,42 @@
+/* FinSight shared design tokens. One source for both apps and the simulator shell.
+   Brand primitives are frozen: primary #456142, sage #789575, ivory #E5E8CE, canvas #E6ECE1.
+   Load this file BEFORE an app's own stylesheet. Apps may add their own tokens but must not redefine these. */
+:root,[data-theme="light"]{
+  /* brand primitives */
+  --brand-primary:#456142; --brand-sage:#789575; --brand-ivory:#E5E8CE; --brand-canvas:#E6ECE1;
+  --sage:#789575; --ivory:#E5E8CE;
+  /* semantic status colours: background / text / solid. Same values in admin and farmer. */
+  --ok-bg:#DFF8E6; --ok-fg:#026A3B; --ok:#03884D;
+  --watch-bg:#F4ECFA; --watch-fg:#5A2D86; --watch:#7A4BAA;
+  --warn-bg:#FFEED2; --warn-fg:#735101; --warn:#946903;
+  --crit-bg:#FFEBE9; --crit-fg:#992B2B; --crit:#C53637;
+  --dev-bg:#E5F2FF; --dev-fg:#015A9D; --dev:#0174C7;
+  --off-bg:#EEF1EE; --off-fg:#545A54; --off:#6D746D;
+  /* botanical chart palette: one hue family per parameter, tuned to the brand */
+  --c-do:#456142; --c-ph:#62784E; --c-temp:#787A43; --c-ec:#4D7064;
+  /* shape */
+  --r-card:12px; --r-ctl:8px; --r-pill:999px;
+  /* chart rules */
+  --chart-curve-w:1.25px; --chart-spark-w:1px; --chart-area-op:.10; --chart-thr-w:1px; --chart-thr-dash:4 4;
+  /* motion: restrained. Zeroed under reduced motion below. */
+  --m-press:100ms; --m-hover:120ms; --m-seg:180ms; --m-drawer:240ms; --m-chart:220ms; --m-ease:cubic-bezier(.2,0,0,1);
+}
+:root[data-theme="dark"]{
+  --ok-bg:#02321A; --ok-fg:#98E2B1; --ok:#54C885;
+  --watch-bg:#2D1A42; --watch-fg:#DCC4F5; --watch:#BE92E6;
+  --warn-bg:#372503; --warn-fg:#FAC463; --warn:#DFA11A;
+  --crit-bg:#491513; --crit-fg:#FFBAB3; --crit:#F88A82;
+  --dev-bg:#032A4C; --dev-fg:#A8D2FF; --dev:#6DB3FA;
+  --off-bg:#3C413C; --off-fg:#CACFCA; --off:#A9B0A9;
+  --c-do:#BED5BC; --c-ph:#A7BE91; --c-temp:#D4D5A0; --c-ec:#9CC4B5;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="dark"]){
+  --ok-bg:#02321A; --ok-fg:#98E2B1; --ok:#54C885;
+  --watch-bg:#2D1A42; --watch-fg:#DCC4F5; --watch:#BE92E6;
+  --warn-bg:#372503; --warn-fg:#FAC463; --warn:#DFA11A;
+  --crit-bg:#491513; --crit-fg:#FFBAB3; --crit:#F88A82;
+  --dev-bg:#032A4C; --dev-fg:#A8D2FF; --dev:#6DB3FA;
+  --off-bg:#3C413C; --off-fg:#CACFCA; --off:#A9B0A9;
+  --c-do:#BED5BC; --c-ph:#A7BE91; --c-temp:#D4D5A0; --c-ec:#9CC4B5;
+}}
+@media (prefers-reduced-motion:reduce){:root{--m-press:0ms;--m-hover:0ms;--m-seg:0ms;--m-drawer:0ms;--m-chart:0ms}}

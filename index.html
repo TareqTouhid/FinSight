@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="admin/assets/finsight-favicon-32.png"><link rel="apple-touch-icon" href="admin/assets/finsight-apple-touch.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+<link rel="stylesheet" href="core/tokens.css">
 <link rel="stylesheet" href="admin/styles.css">
 <link rel="stylesheet" href="shell.css">
 <script>try{var u=JSON.parse(localStorage.getItem("finsight-sim-v1")||"{}").ui||{},t=u.theme;if(t==="auto"||!t)t=(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -17,7 +18,7 @@
 <header class="sx-top">
   <img class="sx-logo" src="admin/assets/finsight-logo-symbol-96.png" alt="" width="36" height="35">
   <div class="sx-title"><h1>FinSight Simulator</h1><span class="sx-sub">Admin dashboard and farmer app on one shared data set</span></div>
-  <span class="sx-demo" title="Every pond, person, phone number and reading here is invented.">Demo · synthetic data</span>
+  <span class="sx-demo" title="Every pond, person, phone number and reading here is invented. Nothing is sent to anyone.">Interactive prototype · Synthetic data</span>
   <span class="sx-grow"></span>
   <span class="sx-now" aria-live="off"><span id="sxNowLbl">Dhaka</span><b id="sxNow">--:--</b></span>
   <button type="button" class="btn btn-ghost sm" id="sxPanelBtn" aria-controls="sxPanel" aria-expanded="false"><span id="sxPanelLbl">Show controls</span></button>
@@ -88,12 +89,12 @@
             <li><b>One data set.</b> 50 invented ponds, species limits, readings, devices and messages live in one shared file. Both apps load it.</li>
             <li><b>One set of rules.</b> Critical, Warning, Watch, Device issue and Offline are computed by the same code in both apps.</li>
             <li><b>Shared state.</b> Scenarios, the clock, acknowledgements and messages are saved in this browser and sent between tabs, so you can also open the two apps in separate tabs.</li>
-            <li><b>Nothing is sent.</b> No SMS, call or network request carries pond data. Everything stays in your browser.</li>
+            <li><b>Nothing is sent.</b> No SMS or call is made and no pond data leaves your browser. Real alerts, devices and sync between phones need a backend that this prototype does not have.</li>
           </ul>
         </details>
         <div class="sx-row"><a class="btn sm" href="admin/index.html" target="_blank" rel="noopener">Admin in a new tab</a><a class="btn sm" href="farmer/index.html" target="_blank" rel="noopener">Farmer app in a new tab</a></div>
         <div class="sx-row"><button type="button" class="btn sm btn-danger" id="sxReset">Reset the whole demo</button></div>
-        <p class="sx-note">Demo with synthetic data. Species limits and guidance are drafts pending review by BFRI and fisheries officers.</p>
+        <p class="sx-note">Species limits and guidance are drafts pending review by fisheries experts.</p>
       </section>
     </div>
   </aside>

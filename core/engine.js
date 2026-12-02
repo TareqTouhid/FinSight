@@ -232,7 +232,8 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  function waterOf(p,r){var lv=levelsOf(r,engine().profile(pond0(p.id)||p));delete lv["t:high"];delete lv["t:low"];var w=worstLevel(lv);return w?LVN[w]:"normal"}
  Core.hook({waterOf:waterOf});
  Core.engine=engine;Core.SPX=SPXs;Core.MIXES=MIX;
- Core.incidents=function(pid){return engine().incidents(pond0(pid))};
+ Core.profileOf=function(pid){var p=pond0(pid);return p?engine().profile(p):null};
+Core.incidents=function(pid){return engine().incidents(pond0(pid))};
  Core.evalPond=function(pid){return engine().evalPond(pond0(pid))};
  /* acknowledgement of one incident: its own record, or an admin acknowledgement of the pond made after it started; a worse peak needs a new one */
  Core.incAckOf=function(inc){var a=Core.incAckGet(inc.id);if(a&&a.lv>=(inc.kind==="water"?inc.peak:0))return a;
