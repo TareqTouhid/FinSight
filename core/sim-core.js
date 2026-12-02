@@ -39,11 +39,11 @@
   function fresh() {
     var d = dhaka();
     // New visitors start in Live (Dhaka time) mode. State saved by older versions has no "live" field and stays Manual.
-    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], acks: {}, incAcks: {},
+    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], mixLog: [], acks: {}, incAcks: {},
       since: {}, msgs: [], reads: {}, sel: "PD-103", ui: { theme: null, lang: null }, resets: 0 };
   }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) return s; } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) { s.mixLog = s.mixLog || []; return s; } } catch (e) {}
     return null;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -84,6 +84,7 @@
   }
   function shift(d) {
     S.log.forEach(function (e) { if (e.t0 != null) e.t0 += d; if (e.t != null) e.t += d; });
+    S.mixLog.forEach(function (e) { e.t0 += d; });
     Object.keys(S.acks).forEach(function (k) { S.acks[k].at += d; });
     Object.keys(S.incAcks).forEach(function (k) { S.incAcks[k].at += d; });
     Object.keys(S.since).forEach(function (k) { S.since[k].t += d; });
@@ -187,7 +188,9 @@
 
   /* ---------- STATUS RULES (admin rules; the farmer app uses the same thresholds and the same order) ---------- */
   function phOK(v) { return v >= 6.5 && v <= 8.5; }
+  var HOOK = {};                                   // core/engine.js registers the species-based rule here, so both apps judge a reading identically
   function waterOf(p, r) {
+    if (HOOK.waterOf) return HOOK.waterOf(p, r);
     if (r["do"] < p.crit) return "critical";
     if (r["do"] < p.warn || !phOK(r.ph)) return "warning";
     if (r["do"] - p.warn < 0.6) return "watch";
@@ -216,6 +219,9 @@
 
   /* ---------- scenario commands ---------- */
   function P(pid) { return byId[pid]; }
+  /* raw scenario entries (sensor drift, flat line, ...) and stocking-mix changes: always through mutate so they are saved and broadcast */
+  function pushLog(e) { mutate(function () { S.log.push(e); if (e.pid && (e.type === "water" || e.type === "dev" || e.type === "stopat")) delete S.acks[e.pid]; }); }
+  function setMix(e) { mutate(function () { S.mixLog.push(e); }); }
   function addWater(pid, vals) {
     mutate(function () {
       var p = P(pid), t0 = obsTime(p, cur) - 1, last = S.log[S.log.length - 1];
@@ -249,12 +255,14 @@
       S.log.push({ type: "stopat", pid: pid, u: hub(p).id, t: obsTime(p, cur) });
     });
   }
+  /* the hub reconnects and uploads what it buffered: the reading on the latest grid slot arrives at once (never earlier than the silence began) */
+  function resumeT(p, pid) { var ev = silEvents(pid), last = ev[ev.length - 1]; return Math.max(last && last.type === "stopat" ? last.t + 0.5 : -1e9, lastGrid(p, cur) - 0.5); }
   function resume(pid) {
     mutate(function () {
       var p = P(pid), ev = silEvents(pid), last = ev[ev.length - 1];
       if (last && last.type === "resume") return;
       if (!last && hubSeen(p, cur) <= 30) return;
-      S.log.push({ type: "resume", pid: pid, u: hub(p).id, t: cur });
+      S.log.push({ type: "resume", pid: pid, u: hub(p).id, t: resumeT(p, pid) });
     });
   }
   function battery(pid, pct) {
@@ -268,17 +276,17 @@
       S.log = S.log.filter(function (e) { return !(e.pid === pid && e.type === "dev" && e.t0 >= cur); });
       S.log.push({ type: "devclose", pid: pid, u: "*", t: cur - 0.25 });
       var ev = silEvents(pid), last = ev[ev.length - 1];
-      if (last && last.type === "stopat") S.log.push({ type: "resume", pid: pid, u: hub(P(pid)).id, t: cur });
+      if (last && last.type === "stopat") S.log.push({ type: "resume", pid: pid, u: hub(P(pid)).id, t: resumeT(P(pid), pid) });
       delete S.acks[pid];
     });
   }
   function resetPond(pid) {
-    mutate(function () { S.log = S.log.filter(function (e) { return e.pid !== pid; }); delete S.acks[pid]; delete S.since[pid];
+    mutate(function () { S.log = S.log.filter(function (e) { return e.pid !== pid; }); S.mixLog = S.mixLog.filter(function (e) { return e.pid !== pid; }); delete S.acks[pid]; delete S.since[pid];
       Object.keys(S.incAcks).forEach(function (k) { if (S.incAcks[k].pid === pid) delete S.incAcks[k]; }); });
   }
   function resetAll() {
-    var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1;
-    S = fresh(); S.ui = ui; S.sel = sel; S.resets = rs; S.rev = Math.floor(Date.now() / 1000);
+    sync(); var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1, oldRev = S.rev;
+    S = fresh(); S.ui = ui; S.sel = sel; S.resets = rs; S.rev = Math.max(oldRev + 1, Math.floor(Date.now() / 1000));
     cur = Math.floor(compute()); wcache = null; save(); post("reset"); emit("reset");
   }
 
@@ -293,6 +301,7 @@
   }
   function incAck(id, o) { mutate(function () { S.incAcks[id] = o; }); }
   function incAckGet(id) { return S.incAcks[id] || null; }
+  function incAckMany(list, pid, by) { mutate(function () { list.forEach(function (x) { S.incAcks[x.id] = x.o; }); if (pid) S.acks[pid] = { by: by || "admin", k: (list[0] && list[0].o.k) || "handling", at: cur }; }); }
 
   /* ---------- messages (admin to farmer) ---------- */
   function recipients(o) {
@@ -316,6 +325,7 @@
   function clampTo(now) {
     function c(o, k) { if (o[k] != null && o[k] > now) o[k] = now; }
     S.log.forEach(function (e) { c(e, "t0"); c(e, "t"); });
+    S.mixLog.forEach(function (e) { c(e, "t0"); });
     Object.keys(S.acks).forEach(function (k) { c(S.acks[k], "at"); });
     Object.keys(S.incAcks).forEach(function (k) { c(S.incAcks[k], "at"); });
     Object.keys(S.since).forEach(function (k) { c(S.since[k], "t"); });
@@ -380,8 +390,8 @@
     reading: reading, baseReading: baseReading, lastGrid: lastGrid, hubSeen: hubSeen, hubBatt: hubBatt, tamperOf: tamperOf, obsTime: obsTime,
     waterOf: waterOf, stateOf: stateOf, status: status, phOK: phOK,
     scenario: scenario, setWater: addWater, silence: silence, resume: resume, battery: battery, tamper: tamper, deviceOK: deviceOK, resetPond: resetPond, resetAll: resetAll,
-    log: function () { return S.log; },
-    ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet,
+    log: function () { return S.log; }, mixLog: function () { return S.mixLog; }, pushLog: pushLog, setMix: setMix, hook: function (h) { for (var k in h) HOOK[k] = h[k]; },
+    ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet, incAckMany: incAckMany,
     sendMessage: sendMessage, msgs: function () { return S.msgs; }, markRead: markRead, readAt: function (id) { return S.reads[id]; }, recipients: recipients,
     ui: function () { return S.ui || {}; }, setUI: setUI,
     sel: function () { return S.sel; }, setSel: function (pid) { mutate(function () { S.sel = pid; }, "sel"); },

@@ -78,6 +78,7 @@ function missing(p,i){var age=(48-i)*30,ts=(((Math.floor((minutes-age)/30))%48)+
 function evalPond(p){var n=p.nodes[0],st=Core.status(p,minutes);n.seen=st.seen;n.batt=st.batt;p.tamper=st.tamper;p.tilt=!!(st.tamper&&(st.tamper.k==="moved"||st.tamper.k==="removed"));p.since=st.since;p.ack=!!Core.ackOf(p.id);var r=st.r;p.r=r;
  var s=st.state;      // status rules live in the shared core (sim-core.js) so the farmer app uses the same ones
  p.state=s;
+ incState(p);
  p.water=s==="device"?"normal":s;           // water status is kept separate from device/maintenance status
  var ok=0;for(var i=0;i<=48;i++)if(!missing(p,i))ok++;
  p.cov=Math.round(100*ok/49);
@@ -88,6 +89,17 @@ function evalPond(p){var n=p.nodes[0],st=Core.status(p,minutes);n.seen=st.seen;n
  p.inr=(tot&&s!=="offline")?Math.round(100*okN/tot):null;      // share of the last 24 h of readings inside the species range
  var n2=dov.length;p.trend=(s==="offline"||n2<8)?null:(function(){var d=(dov[n2-1]+dov[n2-2])/2-(dov[n2-7]+dov[n2-8])/2;return d>0.2?"up":d<-0.2?"down":"flat"})();
  return s}
+/* incidents come from the shared engine (core/engine.js): the same IDs, open/recovering state and acknowledgements the farmer app shows.
+   A pond that is normal, unseeded and untouched by any scenario has no incidents, so the engine is not run for it (keeps 50 ponds cheap). */
+var SEEDED={"PD-103":1,"PD-142":1};
+function incState(p){var touched=SEEDED[p.id]||Core.log().some(function(e){return e.pid===p.id})||Core.mixLog().some(function(e){return e.pid===p.id});
+ p.incs=(p.state==="normal"&&!touched)?[]:Core.openIncs(p.id);
+ var need=p.incs.filter(Core.incNeedsAck);p.needAck=need;p.ack=p.incs.length>0&&!need.length;
+ p.recovering=p.incs.some(function(i){return i.kind==="water"&&i.recovering});
+ p.ackBy=null;p.incs.forEach(function(i){var a=Core.incAckOf(i);if(a&&(!p.ackBy||a.at>p.ackBy.at))p.ackBy=a});
+ p.incId=p.incs.length?p.incs.slice().sort(function(a,b){return (b.kind==="water")-(a.kind==="water")||b.start-a.start})[0].id:null}
+function incTag(p){return p.incId?'<div class="psub">'+p.incId+(p.recovering?' · recovering, confirming':'')+(p.incs.length>1?' · +'+(p.incs.length-1)+' more':'')+'</div>':''}
+function ackPondInc(p){var n=p.needAck.length?Core.ackIncs(p.needAck,"admin","admin"):0;if(!n)Core.ackPond(p.id,"admin","admin");return n}
 function evalAll(){P.forEach(evalPond);Core.flush()}
 function counts(){var c={};ORDER.forEach(function(k){c[k]=0});P.forEach(function(p){c[p.state]++});return c}
 function activeAlerts(){return P.filter(function(p){return p.state!=="normal"}).sort(function(a,b){return ORDER.indexOf(a.state)-ORDER.indexOf(b.state)||b.since-a.since})}
@@ -314,7 +326,8 @@ var DLBL={Rangpur:"top",Bogura:"left",Mymensingh:"top",Cumilla:"right",Jashore:"
 function legend(){return '<div class="legend" aria-label="Map legend: status shapes">'+ORDER.map(function(s){return '<span><svg viewBox="-9 -9 18 18" aria-hidden="true" focusable="false">'+shapeFor(s,5)+'</svg>'+ST[s].l+'</span>'}).join("")+'</div>'}
 /* ---------- shared pieces ---------- */
 function kpiData(){var c=counts(),att=c.watch+c.warning+c.critical,inr=P.filter(function(p){return p.water==="normal"}).length,tot=0,on=0;
- P.forEach(function(p){tot+=p.nodes.length;if(p.state!=="offline")on+=p.nodes.length});return {c:c,att:att,inr:inr,tot:tot,on:on}}
+ P.forEach(function(p){tot+=p.nodes.length;if(p.state!=="offline")on+=p.nodes.length});var iw=0,id=0;P.forEach(function(p){(p.incs||[]).forEach(function(i){if(i.kind==="water")iw++;else id++})});
+ return {c:c,att:att,inr:inr,tot:tot,on:on,iw:iw,id:id,inc:iw+id}}
 /* subtle corner patterns for the four KPI cards (decorative, behind the text) */
 var KPAT=(function(){function w(b){return '<svg class="kpat" viewBox="0 0 208 208" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'+b+'</svg>'}
  /* v42: 208-unit box = 3x the v41 area at the same units-to-px scale, so stroke stays ~1.5px and density per area is unchanged */
@@ -329,12 +342,12 @@ function kpis(clickable,more){var k=kpiData(),n=P.length,dn=Object.keys(D.DISTRI
  function card(cls,icn,l,v,sub,st,tip){var inner=KPAT[cls]+'<span class="kic">'+ic(icn,"s24")+'</span><span class="kl">'+l+'</span><span class="kn">'+v+'</span><span class="ks">'+sub+'</span>',t=tip?' title="'+tip+'"':"";
   return st&&clickable?'<button class="kpi '+cls+(F.state===st&&st!=="all"?" on":"")+'" data-kpi="'+st+'" aria-pressed="'+(F.state===st&&st!=="all")+'"'+t+'>'+inner+'</button>':'<div class="kpi '+cls+'"'+t+'>'+inner+'</div>'}
  if(more){var sil=P.filter(function(p){return fresh(p.nodes[0].seen)==="silent"}).length,oa=activeAlerts().length;
-  return '<div class="kpis"><a class="kpi k6" href="#/alerts" title="Alerts that need action">'+KPAT.k6+'<span class="kic">'+ic("bell","s24")+'</span><span class="kl">Open Alerts</span><span class="kn">'+pad2(oa)+'</span><span class="ks">'+k.att+' water, '+(oa-k.att)+' device</span></a>'+
-   card("k3","alert","Needs Attention",pad2(k.att),"Water alerts, "+pct(k.att),"attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
+  return '<div class="kpis"><a class="kpi k6" href="#/alerts" title="Alerts that need action">'+KPAT.k6+'<span class="kic">'+ic("bell","s24")+'</span><span class="kl">Open Alerts</span><span class="kn">'+pad2(k.inc)+'</span><span class="ks">'+k.iw+' water · '+k.id+' device incidents</span></a>'+
+   card("k3","alert","Water Risk",pad2(k.att),k.c.critical+" critical · "+k.c.warning+" warning · "+k.c.watch+" watch","attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
    (clickable?'<button class="kpi k5" data-kdev="silent" title="Hubs with no upload for over 30 minutes. Opens the Ponds list filtered to silent hubs.">'+KPAT.k5+'<span class="kic">'+ic("cloudoff","s24")+'</span><span class="kl">Silent Hubs</span><span class="kn">'+pad2(sil)+'</span><span class="ks">No upload for over 30 min</span></button>':'')+
    card("k2","leaf","In Range",pad2(k.inr),pct(k.inr),"normal","Ponds whose current readings are inside the range for their stocked species")+'</div>'}
  return '<div class="kpis">'+card("k1","wave2","Total Ponds",n,"Across "+dn+" districts","all")+card("k2","leaf","In Range",pad2(k.inr),pct(k.inr),"normal","Ponds whose current readings are inside the range for their stocked species")+
-  card("k3","alert","Needs Attention",pad2(k.att),pct(k.att),"attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
+  card("k3","alert","Water Risk",pad2(k.att),k.c.critical+" critical · "+k.c.warning+" warning · "+k.c.watch+" watch","attention",k.c.critical+" critical, "+k.c.warning+" warning, "+k.c.watch+" watch")+
   card("k4","radio","Active Nodes",k.on,Math.round(100*k.on/k.tot)+"% online",null,k.on+" of "+k.tot+" nodes reporting")+'</div>'}
 function head(title,lead,extra,tip){return '<div class="page-head"><div class="ttl'+(tip?' has-tip':'')+'"><h1>'+title+'</h1>'+(tip||"")+'</div>'+(extra||"")+'</div>'}
 function banner(t){return '<div class="banner">'+ic("info","s20")+'<div>'+t+'</div></div>'}
@@ -372,7 +385,7 @@ function alertCtx(p){
  return "DO "+r.do+" mg/L, close to warn "+p.warn+since}
 /* Alert cell: one plain-text reason, no icon. Extra reasons are a quiet "+N more" (full text for screen readers, instructions in the drawer). */
 function alertCell(p){var a=alertType(p),ex=alertExtras(p);
- return esc(a.s)+(ex.length?'<span class="amore"> +'+ex.length+' more<span class="sr">: '+esc(ex.map(function(e){return e.l}).join(", "))+'</span></span>':"")}
+ return esc(a.s)+incTag(p)+(ex.length?'<span class="amore"> +'+ex.length+' more<span class="sr">: '+esc(ex.map(function(e){return e.l}).join(", "))+'</span></span>':"")}
 /* What to do now: instruction first, then readings and duration (quiet), then any admin note (Bangla) as a secondary line */
 function todoCell(p){var t=todoOf(alertType(p).x,p),a=adminNote(p);
  return '<span class="todo-t">'+esc(t)+'</span><span class="todo-c">'+esc(alertCtx(p))+'</span>'+(a?'<span class="todo-a">Admin note, '+esc(a.when)+'<span lang="bn">'+esc(a.text)+'</span></span>':"")}
@@ -394,11 +407,11 @@ function openAM(btn,last){if(AM.btn)closeAM();var id=btn.dataset.amenu,m=amEl();
 function closeAM(ret){var b=AM.btn;if(!b)return;AM.btn=null;AM.el.hidden=true;AM.el.parentNode.hidden=true;b.setAttribute("aria-expanded","false");if(ret&&b.isConnected)b.focus({preventScroll:true})}
 function alertRow(p){var r=p.r,lv=paramLevels(p),loc=p.upazila+", "+p.district;
  return '<tr data-arow="'+p.id+'" tabindex="0"><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button></td>'+
- '<td>'+esc(p.farmer)+'</td><td>'+esc(loc)+'</td><td class="c-al">'+esc(alertType(p).s)+'</td><td>'+lvl(p.state)+'</td>'+
+ '<td>'+esc(p.farmer)+'</td><td>'+esc(loc)+'</td><td class="c-al">'+esc(alertType(p).s)+incTag(p)+'</td><td>'+lvl(p.state)+'</td>'+
  '<td class="num">'+pvCell("Oxygen",r.do,"mg/L",lv.do||{miss:1})+'</td><td class="num">'+pvCell("pH",r.ph,"",lv.ph||{miss:1})+'</td><td class="num">'+pvCell("Temp",r.t,"°C",lv.t||{miss:1})+'</td><td class="num">'+pvCell("EC",r.ec,"µS/cm",lv.ec||{miss:1})+'</td>'+
  '<td class="c-ak">'+kebab(p)+'</td></tr>'}
 function alertStatus(p){var tam=p.state==="device"&&p.tamper,wat=p.state==="critical"||p.state==="warning"||p.state==="watch";
- return p.ack?"Acknowledged – farmer is handling it":(p.state==="critical"?"SMS sent · voice call placed · awaiting acknowledgement":p.state==="warning"?"SMS sent":tam?"SMS + voice call sent to the owner · technician "+D.TECH[p.district]+" notified · awaiting acknowledgement":p.state==="offline"?"SMS to owner and technician "+D.TECH[p.district]+" after 2 missed uploads (about 30 min)":wat?"Web app only":"SMS to owner + technician "+D.TECH[p.district])}
+ return p.ack?(p.ackBy&&p.ackBy.by==="admin"?"Acknowledged by admin":"Acknowledged – farmer is handling it"):(p.state==="critical"?"SMS sent · voice call placed · awaiting acknowledgement":p.state==="warning"?"SMS sent":tam?"SMS + voice call sent to the owner · technician "+D.TECH[p.district]+" notified · awaiting acknowledgement":p.state==="offline"?"SMS to owner and technician "+D.TECH[p.district]+" after 2 missed uploads (about 30 min)":wat?"Web app only":"SMS to owner + technician "+D.TECH[p.district])}
 function alertCard(p){var r=p.r,lv=paramLevels(p);
  function q(l,name,v,u,x){return '<span class="pq"><span class="pl">'+l+'</span>'+pvCell(name,v,u,x||{miss:1})+'</span>'}
  return '<div class="acard" data-pond="'+p.id+'"><div class="ah"><div><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+p.upazila+', '+p.district+'</div></div>'+kebab(p)+'</div>'+
@@ -707,7 +720,7 @@ function render(force){var f=document.activeElement;closeAM();if(!force&&f&&/INP
  ["#alertCount","#alertCount2"].forEach(function(s){var e=$(s);if(e)e.textContent=n||""});
  fixSvg($("#main"));a11yTables($("#main"));syncTitle()}
 var seenAck={};
-function ackToast(){P.forEach(function(p){var a=Core.ackOf(p.id),k=a?a.at+":"+a.by:"";if(seenAck[p.id]!==undefined&&k&&seenAck[p.id]!==k&&a.by==="farmer")toast(p.id+" acknowledged by "+p.farmer+" in the farmer app");seenAck[p.id]=k})}
+function ackToast(){P.forEach(function(p){var a=p.ackBy,k=a&&p.ack?a.at+":"+a.by:"";if(seenAck[p.id]!==undefined&&k&&seenAck[p.id]!==k&&a.by==="farmer")toast(p.id+" acknowledged by "+p.farmer+" in the farmer app");seenAck[p.id]=k})}
 var MSG0=D.MESSAGES.slice();
 function fmtMsg(m){var rd=Core.readAt(m.id)!=null?m.pids.filter(function(x){return x==="PD-103"||x==="PD-142"}).length:0,pd=P.filter(function(x){return x.id===m.pond})[0],
  sc=m.scope==="all"?"All 50 ponds":m.scope==="district"?"District: "+m.district:"Pond "+m.pond+(pd?" ("+pd.district+")":"");
@@ -746,7 +759,7 @@ function closeMore(ret){var mo=$("#more"),was=mo.classList.contains("on");mo.cla
 document.addEventListener("click",function(e){var t=e.target,el;
  if(!t.closest("button,a,input,select")&&(el=t.closest("[data-arow]"))){openFrom(el,el.dataset.arow);return}
  if((el=t.closest("[data-amenu]"))){if(AM.btn===el)closeAM(true);else openAM(el);return}
- if((el=t.closest("[data-amact]"))){var mid=AM.el.dataset.pond,mb=AM.btn;closeAM(false);if(el.dataset.amact==="msg")messageOwner(mid);else if(el.dataset.amact==="ack"){var ap=P.filter(function(x){return x.id===mid})[0];Core.ackPond(ap.id,"admin","admin");ap.ack=true;toast(ap.id+" acknowledged – escalation to 2nd contact cancelled");render(true);if(drawerId)renderDrawer()}else openFrom(mb,mid);return}
+ if((el=t.closest("[data-amact]"))){var mid=AM.el.dataset.pond,mb=AM.btn;closeAM(false);if(el.dataset.amact==="msg")messageOwner(mid);else if(el.dataset.amact==="ack"){var ap=P.filter(function(x){return x.id===mid})[0];ackPondInc(ap);evalPond(ap);toast(ap.id+" acknowledged – escalation to 2nd contact cancelled");render(true);if(drawerId)renderDrawer()}else openFrom(mb,mid);return}
  if(AM.btn)closeAM();
  $$(".tip.show").forEach(function(x){if(!x.contains(t))x.classList.remove("show")});
  if((el=t.closest(".tip"))){el.classList.toggle("show");el.classList.remove("dismissed");placeTip(el);return}
@@ -759,7 +772,7 @@ document.addEventListener("click",function(e){var t=e.target,el;
  if(t.closest("[data-dfreset]")){DF.fresh="all";DF.district="all";DF.page=1;render(true);return}
  if((el=t.closest("[data-hpage]"))){HP.page=+el.dataset.hpage;render(true);return}
  if((el=t.closest("[data-dpage]"))){DF.page=+el.dataset.dpage;render(true);return}
- if((el=t.closest("[data-ack]"))){var p=P.filter(function(x){return x.id===el.dataset.ack})[0];Core.ackPond(p.id,"admin","admin");p.ack=true;toast(p.id+" acknowledged – escalation to 2nd contact cancelled");render(true);if(drawerId)renderDrawer();return}
+ if((el=t.closest("[data-ack]"))){var p=P.filter(function(x){return x.id===el.dataset.ack})[0];ackPondInc(p);evalPond(p);toast(p.id+" acknowledged – escalation to 2nd contact cancelled");render(true);if(drawerId)renderDrawer();return}
  if((el=t.closest("[data-toast]"))){toast(el.dataset.toast);return}
  if((el=t.closest("[data-param]"))){F.param=el.dataset.param;render(true);if(drawerId)renderDrawer();return}
  if(t.closest("[data-clock]")){Core.jumpTo(nowM()<8*60?14*60:5*60+10);return}
@@ -840,5 +853,5 @@ window.addEventListener("scroll",function(){if(AM.btn&&Date.now()-AM.t>300)close
 try{var th=localStorage.getItem("pg-theme");document.documentElement.dataset.theme=th||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(_){document.documentElement.dataset.theme="light"}
 try{var hc=localStorage.getItem("aq-contrast");document.documentElement.dataset.contrast=(hc==="high"||hc==="default")?hc:(window.matchMedia&&matchMedia("(prefers-contrast: more)").matches?"high":"default")}catch(_){document.documentElement.dataset.contrast="default"}
 applyUI();buildChrome();syncMsgs();evalAll();$("#clock").textContent=clockTxt();route();Core.subscribe(function(k){if(k==="quiet")return;if(k==="ui"){applyUI();return}tick(k)});Core.startTicker(1000);
-window.PG.debug={evalAll:evalAll,counts:counts,state:function(id){var p=P.filter(function(x){return x.id===id})[0];return p?{state:p.state,water:p.water,r:p.r,seen:p.nodes[0].seen,batt:p.nodes[0].batt,tamper:p.tamper,ack:p.ack,since:p.since}:null}};
+window.PG.debug={evalAll:evalAll,counts:counts,state:function(id){var p=P.filter(function(x){return x.id===id})[0];return p?{state:p.state,water:p.water,r:p.r,seen:p.nodes[0].seen,batt:p.nodes[0].batt,tamper:p.tamper,ack:p.ack,inc:(p.incs||[]).map(function(x){return x.id}),needAck:(p.needAck||[]).length,recovering:!!p.recovering,since:p.since}:null}};
 })();
