@@ -60,6 +60,17 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const ids = await A().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(1300); FinSightCore.scenario("PD-110", "critical"); FinSightCore.advance(30); const before = FinSightCore.incidents("PD-110").map(i => i.id).filter(x => x.slice(-13) >= "20261120T0000"); FinSightCore.advance(200); const after = FinSightCore.incidents("PD-110").map(i => i.id); return { before, after, base: FinSightCore.dayBase() }; });
   ok("A9 incident IDs are the same after the clock passes midnight", ids.base >= 1 && ids.before.length > 0 && ids.before.every(x => ids.after.indexOf(x) >= 0), JSON.stringify(ids));
 
+  /* A10: one shared history. Admin history buckets and the farmer's readings for the same pond, parameter and interval have the same count, min, max and average. */
+  await A().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); }); await settle();
+  const hist = await A().evaluate(() => { const out = []; const ids = PG.PONDS.filter((p, i) => i % 7 === 0 || ["PD-103", "PD-110", "PD-117"].indexOf(p.id) >= 0).map(p => p.id); const E = FinSightCore.engine();
+    ids.forEach(id => { const p = PG.PONDS.find(q => q.id === id); ["do", "ph", "t", "ec"].forEach(k => { ["today", "7d"].forEach(rg => { const pts = PG.debug.hist(id, k, rg); pts.forEach(q => { const bk = pts.length > 1 ? pts[1].t - pts[0].t : 15, raw = E.hubSeries(p, q.t).filter(o => o.t < q.t + bk); const v = raw.map(o => o.r[k]); const n = v.length, mn = n ? Math.min(...v) : null, mx = n ? Math.max(...v) : null, av = n ? v.reduce((a, b) => a + b, 0) / n : null; if (q.n !== n || (n && (Math.abs(q.min - mn) > 1e-9 || Math.abs(q.max - mx) > 1e-9 || Math.abs(q.avg - av) > 1e-9))) out.push([id, k, rg, q.t, q.n, n]); }); }); }); });
+    return { ids: ids.length, bad: out.slice(0, 6), nBad: out.length }; });
+  ok("A10 admin history = engine hub observations for the same intervals (7 ponds x 4 parameters, today and 7 days)", hist.ids >= 5 && hist.nBad === 0, JSON.stringify(hist));
+  const fh = await Fm().evaluate(() => { FS21.render(); const E = FinSightCore.engine(), bad = []; Object.keys(FS21.state.EVAL).filter((x, i) => i % 11 === 0).forEach(id => { const ds = FS21.dataSeries(id, "7d"); ["do", "ph", "t", "ec"].forEach(k => { const v = ds.raw.map(o => o.r[k]), pond = FS21.state.EVAL[id].p, st = E.stats(pond, k, ds.from, ds.to + 1); if (st.n !== v.length || (v.length && Math.abs(st.avg - v.reduce((a, b) => a + b, 0) / v.length) > 1e-9)) bad.push([id, k, st.n, v.length]); }); }); return bad; });
+  ok("A10 farmer 7-day series = shared stats for the same interval", fh.length === 0, JSON.stringify(fh));
+  const covOk = await A().evaluate(() => { PG.debug.evalAll(); return PG.PONDS.filter(p => { const c = PG.debug.coverage(p.id); return c.cov !== Math.min(100, Math.round(100 * c.n / Math.max(1, c.slots))); }).map(p => p.id); });
+  ok("A10 24-hour coverage is observations / expected grid slots, from the same series", covOk.length === 0, JSON.stringify(covOk));
+
   await b.close();
   fails.forEach(f => console.log("FAIL " + f)); passes.forEach(p => console.log("PASS " + p));
   console.log("\n" + passes.length + " passed, " + fails.length + " failed"); process.exit(fails.length ? 1 : 0);

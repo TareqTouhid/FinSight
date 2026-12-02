@@ -118,6 +118,25 @@ Sim.prototype.presentTimes=function(p,u,from){var self=this,to=this.now(),f=from
 Sim.prototype.silentExtra=function(p,u,t){var sd=SIMDEF[p.id]||{},i,a=(sd.out||{})[u.id]||[];for(i=0;i<a.length;i++)if(t>=a[i][0]&&t<=a[i][1])return true;return false};
 Sim.prototype.hubSeries=function(p,from){var self=this,hub=p.nodes[0],o=[];
  this.presentTimes(p,hub,from).forEach(function(t){var r=self.hubObs(p,t);if(r)o.push({t:t,r:r})});return o};
+/* ---- shared history statistics: ONE series for both apps ----
+   Every number the admin history and the farmer charts show for a pond comes from the same hub observations (15-minute grid, minus the periods the hub was silent).
+   stats(p,key,a,b) = count, min, max and average of the observations with a <= t < b. Complete past days are cached once per pond (all four parameters together),
+   so a day, a week or a year all aggregate the same underlying readings and agree exactly. */
+var HKEYS=["do","ph","t","ec"];
+function newAcc(){var o={n:0},i;for(i=0;i<4;i++)o[HKEYS[i]]={s:0,mn:1e9,mx:-1e9};return o}
+function addAcc(a,r){var i,k,v;a.n++;for(i=0;i<4;i++){k=HKEYS[i];v=r[k];a[k].s+=v;if(v<a[k].mn)a[k].mn=v;if(v>a[k].mx)a[k].mx=v}}
+function mergeAcc(a,b){var i,k;if(!b.n)return;a.n+=b.n;for(i=0;i<4;i++){k=HKEYS[i];a[k].s+=b[k].s;if(b[k].mn<a[k].mn)a[k].mn=b[k].mn;if(b[k].mx>a[k].mx)a[k].mx=b[k].mx}}
+Sim.prototype.accRaw=function(p,a,b){var self=this,acc=newAcc(),hub=p.nodes[0];
+ this.gridTimes(hub,a,b-1).forEach(function(t){var r=self.hubObs(p,t);if(r)addAcc(acc,r)});return acc};
+Sim.prototype.accDay=function(p,d){var sg=this.sig();if(this._hsg!==sg){this._hsg=sg;this._hd={}}var k=p.id+"|"+d,c=this._hd[k];if(c)return c;
+ c=this.accRaw(p,d*DAY,(d+1)*DAY);this._hd[k]=c;return c};
+Sim.prototype.accRange=function(p,a,b){var acc=newAcc(),now=this.now(),d=Math.floor(a/DAY),d1=Math.floor((b-1)/DAY),x,s,e;
+ for(x=d;x<=d1;x++){s=Math.max(a,x*DAY);e=Math.min(b,(x+1)*DAY);
+  if(s===x*DAY&&e===(x+1)*DAY&&e<=now)mergeAcc(acc,this.accDay(p,x));else mergeAcc(acc,this.accRaw(p,s,e))}
+ return acc};
+Sim.prototype.stats=function(p,key,a,b){var c=this.accRange(p,a,b),q=c[key];return c.n?{n:c.n,min:q.mn,max:q.mx,avg:q.s/c.n}:{n:0,min:null,max:null,avg:null}};
+/* buckets of length bk (minutes) from a: [{t,n,min,max,avg}] */
+Sim.prototype.statSeries=function(p,key,a,b,bk){var o=[],t,e,s;for(t=a;t<b;t+=bk){e=Math.min(t+bk,b);s=this.stats(p,key,t,e);s.t=t;o.push(s)}return o};
 /* satellite observation (temperature and EC). Follows the hub's scenario values plus a fixed per-unit offset; a "satdrift" scenario entry adds an offset from its start time forward only. */
 function unitSeed(u){var k=0,i;for(i=0;i<u.id.length;i++)k+=u.id.charCodeAt(i)*(i+1);return k}
 Sim.prototype.satObs=function(p,u,t){var r=this.hubVals(p,t),k=unitSeed(u),dT=0,dE=0,fz=null,bad=null,o={t:r1(r.t+Math.sin(k)*.4),ec:Math.round(r.ec+Math.cos(k)*14)};

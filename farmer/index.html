@@ -1214,7 +1214,7 @@ Core.subscribe(function(k){if(k==="quiet")return;
  render()});
 msgToast();Core.startTicker(1000);
 render();
-window.FS21=window.FS20=window.FS19={render:render,SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
+window.FS21=window.FS20=window.FS19={render:render,dataSeries:function(id,k){return dataSeries(EVAL[id],k)},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
  get state(){return {lang:lang,theme:theme,range:range,EVAL:EVAL,scen:scen}},policy:{CONFIRM_N:CONFIRM_N,CONFIRM_MIN:CONFIRM_MIN,NODE_FRESH:NODE_FRESH,TEMP_TOL:TEMP_TOL,EC_TOL:EC_TOL,GAP_MAX:GAP_MAX,JUMP_T:JUMP_T,JUMP_EC:JUMP_EC,FLAT_N:FLAT_N,STEADY_N:STEADY_N},
  set:function(o){if(o.lang)lang=o.lang;if(o.theme)theme=o.theme;if(o.range)range=o.range;if(o.trend)trendKey=o.trend;if(o.clock){st.clock=o.clock;resetSim()}render()}};
 })();

@@ -67,28 +67,23 @@ function hh(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2
 function cos(h,peak){return Math.cos(2*Math.PI*(h-peak)/24)}
 function reading(p,m,noov){return Core.reading(p,m,noov)}
 function phOK(v){return v>=6.5&&v<=8.5}
-/* Missing data is simulated deterministically by time of day so the chart gaps and the 24 h coverage number agree. */
-function missing(p,i){var age=(48-i)*30,ts=(((Math.floor((minutes-age)/30))%48)+48)%48,n=p.nodes[0];
- if(n.seen>30&&age<n.seen)return true;
- if(p.offline&&(p.idx===23||p.idx===38)&&ts>=20&&ts<=32)return true;
- if(p.state==="device"&&ts>=36&&ts<=38)return true;
- if(p.idx%4===1&&ts>=30&&ts<=31)return true;
- if(p.idx%9===4&&ts>=34&&ts<=37)return true;
- return false}
+/* The last 24 hours of the hub's readings come from the shared engine (15-minute grid, minus any time the hub was silent): the same observations the farmer app charts. */
+function obs24(p){var E=Core.engine();return E.hubSeries(p,minutes-1440).map(function(o){return {t:o.t,r:o.r}})}
+function slots24(p){return Core.engine().gridTimes(p.nodes[0],minutes-1440,minutes).length}
 function evalPond(p){var n=p.nodes[0],st=Core.status(p,minutes);n.seen=st.seen;n.batt=st.batt;p.tamper=st.tamper;p.tilt=!!(st.tamper&&(st.tamper.k==="moved"||st.tamper.k==="removed"));p.since=st.since;var r=st.r;p.r=r;
  var s=st.state;      // status rules live in the shared core (sim-core.js) so the farmer app uses the same ones
  p.state=s;
  p.water=st.water;                // last-known water condition: going offline never replaces it
  p.offline=st.offline;p.devBad=st.devBad;p.lastObs=st.rt;p.units=Core.units(p.id);p.nOn=p.units.filter(function(u){return u.st!=="offline"}).length;
  incState(p);
- var ok=0;for(var i=0;i<=48;i++)if(!missing(p,i))ok++;
- p.cov=Math.round(100*ok/49);
+ var ob=obs24(p),sl=Math.max(1,slots24(p));
+ p.cov=Math.min(100,Math.round(100*ob.length/sl));
  p.risk=p.stock.filter(function(x){return x.role==="main"&&S[x.sp].warn>r.do}).map(function(x){return S[x.sp]});
  p.minorRisk=p.stock.filter(function(x){return x.role==="minor"&&S[x.sp].warn>r.do}).map(function(x){return S[x.sp]});
  var tr=tempRange(p),okN=0,tot=0,dov=[];
- for(var k=0;k<=48;k++){if(missing(p,k))continue;var q=reading(p,minutes-(48-k)*30);tot++;dov.push(q.do);if(q.do>=p.warn&&phOK(q.ph)&&(!tr||(q.t>=tr[0]&&q.t<=tr[1])))okN++}
+ ob.forEach(function(o){var q=o.r;tot++;dov.push(q.do);if(q.do>=p.warn&&phOK(q.ph)&&(!tr||(q.t>=tr[0]&&q.t<=tr[1])))okN++});
  p.inr=(tot&&!p.offline)?Math.round(100*okN/tot):null;      // share of the last 24 h of readings inside the species range
- var n2=dov.length;p.trend=(p.offline||n2<8)?null:(function(){var d=(dov[n2-1]+dov[n2-2])/2-(dov[n2-7]+dov[n2-8])/2;return d>0.2?"up":d<-0.2?"down":"flat"})();
+ var n2=dov.length;p.trend=(p.offline||n2<16)?null:(function(){var d=(dov[n2-1]+dov[n2-2])/2-(dov[n2-13]+dov[n2-14])/2;return d>0.2?"up":d<-0.2?"down":"flat"})();
  return s}
 /* incidents come from the shared engine (core/engine.js): the same IDs, open/recovering state and acknowledgements the farmer app shows.
    A pond that is normal, unseeded and untouched by any scenario has no incidents, so the engine is not run for it (keeps 50 ponds cheap). */
@@ -176,7 +171,7 @@ function sil(p){var g=S[p.stock[0].sp].group,blue=(g==="Catfish"||g==="Air-breat
 /* ---------- chart: reference band, gaps for missing data ---------- */
 var PAR={do:{l:"DO",full:"Dissolved oxygen",u:"mg/L",c:"--c-do"},ph:{l:"pH",full:"pH",u:"",c:"--c-ph"},t:{l:"Temp",full:"Temperature",u:"°C",c:"--c-temp"},ec:{l:"EC",full:"Electrical conductivity",u:"µS/cm",c:"--c-ec"},
  tds:{l:"TDS ≈",full:"Total dissolved solids (approximate: EC × 0.5)",u:"mg/L",c:"--c-ec"}};
-function series(p,key){var o=[];for(var i=0;i<=48;i++)o.push(missing(p,i)?null:reading(p,minutes-(48-i)*30)[key]);return o}
+function series(p,key){return obs24(p).map(function(o){return {v:o.r[key],t:o.t}})}
 function niceStep(x){var pw=Math.pow(10,Math.floor(Math.log(x)/Math.LN10)),f=x/pw;return (f<=1?1:f<=2?2:f<=5?5:10)*pw}
 function tempRange(p){var lo=-99,hi=99;p.stock.forEach(function(x){if(x.role!=="main")return;var a=S[x.sp].t.split("–");lo=Math.max(lo,+a[0]);hi=Math.min(hi,+a[1])});return lo<=hi?[lo,hi]:null}
 var gid=0;
@@ -203,28 +198,16 @@ function rinfo(R){var r=R.range,d0,d1,adj="",n;
  if(old&&bk<1440)bk=1440;
  var mode=r==="today"?"hour":r==="7d"||r==="30d"?"day":r==="3m"?"week":r==="1y"?"month":days<=1?"hour":days<=40?"day":days<=200?"week":"month";
  var label=r==="today"?"Today "+fmtDY(0)+", 00:00 to "+hh(nowM()):(d0===d1?fmtDY(d0):fmtD(d0)+(dayDate(d0).getUTCFullYear()!==dayDate(d1).getUTCFullYear()?" "+dayDate(d0).getUTCFullYear():"")+" to "+fmtDY(d1)+" ("+days+" days)");
- var what=bk===15?"15-minute points (each the average of three 5-minute readings), with min–max band":bk===60?"hourly averages with min–max band":"daily averages with min–max band";
+ var what=bk===15?"15-minute readings":bk===60?"hourly averages with min–max band":"daily averages with min–max band";
  var note=(old?"Older than 1 year: daily summaries only. ":"")+(adj?adj+" ":"");
  return {a:a,b:b,bk:bk,days:days,label:label,what:what,note:note,mode:mode,range:r,short:r==="today"?"since 00:00":r==="custom"?days+" days":RANGES.filter(function(x){return x[0]===r})[0][1]}}
 function rangeCtl(id,R){var cus=R.range==="custom",ri=rinfo(R),mn=isoD(-730),mx=isoD(0);
  return '<div class="rc" role="group" aria-label="Time range"><div class="rc-seg">'+RANGES.map(function(r){return '<button type="button" class="tbtn" data-rc="'+id+'" data-rng="'+r[0]+'" aria-pressed="'+(R.range===r[0])+'">'+r[1]+'</button>'}).join("")+'</div>'+
   (cus?'<div class="rc-dates"><div class="rc-f"><label for="'+id+'-from">From</label><input type="date" id="'+id+'-from" data-rc="'+id+'" data-end="from" value="'+(R.from||isoD(-13))+'" min="'+mn+'" max="'+mx+'"></div><div class="rc-f"><label for="'+id+'-to">To</label><input type="date" id="'+id+'-to" data-rc="'+id+'" data-end="to" value="'+(R.to||isoD(0))+'" min="'+mn+'" max="'+mx+'"></div></div>':"")+
   '<p class="rc-note">'+esc(ri.label)+(ri.note?" · "+esc(ri.note):"")+'</p></div>'}
-function gapAt(p,t){var day=Math.floor(t/1440),m=t-day*1440,n=p.nodes[0];
- if(day===0&&n.seen>30&&m>nowM()-n.seen)return true;
- if(day<0&&((-day)+p.idx*2)%37===0&&m>=600&&m<780)return true;
- return false}
-function hv(p,t,key){var day=Math.floor(t/1440),m=t-day*1440,r=reading(p,m,day!==0);if(day===0)return key==="tds"?r.tds:r[key];
- var dd=Math.sin(day*.55+p.idx*1.3),se=1-Math.cos(2*Math.PI*day/365),dip=((-day)*5+p.idx*3)%23===0?1.6*Math.max(0,Math.cos(2*Math.PI*(m/60-5.5)/24)):0;
- if(key==="do")return Math.max(.3,r1(r.do+.5*dd-.35*se-dip));
- if(key==="ph")return r1(r.ph+.12*dd);
- if(key==="t")return r1(r.t+1.1*se+.6*dd);
- var ec=Math.round(r.ec+20*dd);return key==="tds"?Math.round(ec/2):ec}
-function buildPts(p,key,ri){var ck=p.id+"|"+key+"|"+ri.a+"|"+ri.b+"|"+ri.bk,c=HC[ck];if(c)return c;
- var out=[],step=ri.bk>=1440?120:5;
- for(var t0=ri.a;t0<=ri.b;t0+=ri.bk){var t1=Math.min(t0+ri.bk,ri.b+1),s=0,n=0,mn=1e9,mx=-1e9;
-  for(var t=t0;t<t1;t+=step){if(gapAt(p,t))continue;var v=hv(p,t,key);s+=v;n++;if(v<mn)mn=v;if(v>mx)mx=v}
-  out.push(n?{t:t0,avg:s/n,min:mn,max:mx,n:n}:{t:t0,avg:null,min:null,max:null,n:0})}
+/* History comes from the shared engine: the same 15-minute hub observations the farmer app charts, minus the periods the hub was silent. Same pond + parameter + interval = same count, min, max and average in both apps. */
+function buildPts(p,key,ri){var E=Core.engine(),ck=E.sig()+"|"+p.id+"|"+key+"|"+ri.a+"|"+ri.b+"|"+ri.bk,c=HC[ck];if(c)return c;
+ var out=E.statSeries(p,key==="tds"?"ec":key,ri.a,ri.b+1,ri.bk).map(function(q){var f=key==="tds"?.5:1;return q.n?{t:q.t,avg:q.avg*f,min:q.min*f,max:q.max*f,n:q.n}:{t:q.t,avg:null,min:null,max:null,n:0}});
  if(Object.keys(HC).length>600)HC={};HC[ck]=out;return out}
 function mergePts(list){if(list.length===1)return list[0];var out=[];
  for(var i=0;i<list[0].length;i++){var s=0,c=0,mn=1e9,mx=-1e9,n=0;list.forEach(function(L){var q=L[i];if(q.n){s+=q.avg;c++;if(q.min<mn)mn=q.min;if(q.max>mx)mx=q.max;n+=q.n}});
@@ -288,20 +271,20 @@ function chartW(){var d=$("#drawer"),W=d&&d.clientWidth?d.clientWidth:520,pad=W<
 /* Evidence-based monitoring note: plain statements computed from the readings, no automatic action */
 function insight(p){
  if(p.offline)return "No readings for "+p.nodes[0].seen+" min. A missing reading is not a bad reading: water alerts are paused until data returns. Check power and 4G signal at the pond.";
- var v=series(p,"do"),n=[];v.forEach(function(x,i){if(x!=null)n.push({v:x,i:i})});if(!n.length)return "No oxygen readings in the last 24 h.";
+ var n=series(p,"do");if(!n.length)return "No oxygen readings in the last 24 h.";
  var last=n[n.length-1],diff=r1(last.v-p.warn),mn=n.reduce(function(a,b){return b.v<a.v?b:a}),t=[];
  t.push("Dissolved oxygen is "+last.v+" mg/L, "+(diff>=0?diff+" above":(-diff)+" below")+" this pond's warn level ("+p.warn+" mg/L).");
- var rec=n.slice(-7);if(rec.length>3){var d=r1(rec[rec.length-1].v-rec[0].v);t.push(Math.abs(d)<0.2?"It has been steady over the last 3 hours.":"Over the last 3 hours it has "+(d>0?"risen":"fallen")+" by "+Math.abs(d)+" mg/L.")}
- t.push("Lowest reading in 24 h: "+mn.v+" mg/L at "+hh(minutes-(48-mn.i)*30)+". Oxygen normally reaches its lowest point just before sunrise.");
+ var rec=n.filter(function(x){return x.t>=last.t-180});if(rec.length>3){var d=r1(rec[rec.length-1].v-rec[0].v);t.push(Math.abs(d)<0.2?"It has been steady over the last 3 hours.":"Over the last 3 hours it has "+(d>0?"risen":"fallen")+" by "+Math.abs(d)+" mg/L.")}
+ t.push("Lowest reading in 24 h: "+mn.v+" mg/L at "+hh(mn.t)+". Oxygen normally reaches its lowest point just before sunrise.");
  if(p.cov<100)t.push("Data coverage is "+p.cov+"% because some readings are missing.");
  return t.join(" ")}
 function shortNote(p){
  if(p.offline)return "No readings for "+p.nodes[0].seen+" min. A missing reading is not a bad reading, so water alerts are paused until data returns. Check power and 4G signal.";
- var v=series(p,"do"),n=[];v.forEach(function(x,i){if(x!=null)n.push({v:x,i:i})});if(!n.length)return "No oxygen readings in the last 24 h.";
+ var n=series(p,"do");if(!n.length)return "No oxygen readings in the last 24 h.";
  var last=n[n.length-1],diff=r1(last.v-p.warn),mn=n.reduce(function(a,b){return b.v<a.v?b:a});
  var t="Oxygen is "+last.v+" mg/L, "+(diff>=0?diff+" above":(-diff)+" below")+" this pond's warn level ("+p.warn+" mg/L). ";
- var rec=n.slice(-7);if(rec.length>3){var d=r1(rec[rec.length-1].v-rec[0].v);t+=Math.abs(d)<0.2?"Steady for 3 hours; ":(d>0?"Up ":"Down ")+Math.abs(d)+" in 3 hours; "}
- t+="lowest in 24 h was "+mn.v+" at "+hh(minutes-(48-mn.i)*30)+".";return t}
+ var rec=n.filter(function(x){return x.t>=last.t-180});if(rec.length>3){var d=r1(rec[rec.length-1].v-rec[0].v);t+=Math.abs(d)<0.2?"Steady for 3 hours; ":(d>0?"Up ":"Down ")+Math.abs(d)+" in 3 hours; "}
+ t+="lowest in 24 h was "+mn.v+" at "+hh(mn.t)+".";return t}
 /* ---------- Bangladesh map ---------- */
 var BM=D.BDMAP,MW=BM.w,MH=BM.h;
 function mer(l){return Math.log(Math.tan(Math.PI/4+l*Math.PI/360))}
@@ -532,7 +515,7 @@ function viewHistory(){var ps=hFiltered(),ri=rinfo(RS.hr),key=HF.param,par=PAR[k
   selH("hpar","Parameter",HF.param,[["do","DO (mg/L)"],["t","Temperature (°C)"],["ph","pH"],["ec","EC (µS/cm)"]])+
   selH("hst","Current status",HF.state,[["all","All statuses"],["normal","Within range"],["watch","Watch"],["warning","Warning"],["critical","Critical"],["device","Device issue / tamper"],["offline","Offline / silent"]])+'</div>'+
   rangeCtl("hr",RS.hr)+
-  '<p class="small muted" style="margin:var(--sp-3) 0 0">Each hub reads its probes every 5 min (every 1 min while oxygen is falling toward the alarm level), uploads every 15 min, and sends at once if an alarm level is crossed. If the network is down it keeps 7 days of readings. All history is kept in the cloud: full readings for 1 year, daily summaries after that. Long ranges show daily averages with a min–max band, so one bad dawn is not hidden. The status filter uses each pond\'s current status.</p></div>';
+  '<p class="small muted" style="margin:var(--sp-3) 0 0">Each hub uploads a reading every 15 min and sends at once if an alarm level is crossed. If the network is down it keeps 7 days of readings. The farmer app charts these same readings. All history is kept in the cloud: full readings for 1 year, daily summaries after that. Long ranges show daily averages with a min–max band, so one bad dawn is not hidden. The status filter uses each pond\'s current status.</p></div>';
  if(!ps.length)body='<div class="card" style="margin-top:var(--sp-4)"><p class="muted" style="margin:0">No ponds match these filters.</p></div>';
  else{var lists=ps.map(function(p){return buildPts(p,key,ri)}),pts=mergePts(lists),one=ps.length===1,
    o={key:key,par:par,w:histW(),h:230,warn:one&&key==="do"?ps[0].warn:null,bk:ri.bk,ri:ri,band:true};
@@ -879,5 +862,5 @@ window.addEventListener("scroll",function(){if(AM.btn&&Date.now()-AM.t>300)close
 try{var th=localStorage.getItem("pg-theme");document.documentElement.dataset.theme=th||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(_){document.documentElement.dataset.theme="light"}
 try{var hc=localStorage.getItem("aq-contrast");document.documentElement.dataset.contrast=(hc==="high"||hc==="default")?hc:(window.matchMedia&&matchMedia("(prefers-contrast: more)").matches?"high":"default")}catch(_){document.documentElement.dataset.contrast="default"}
 applyUI();buildChrome();syncMsgs();evalAll();$("#clock").textContent=clockTxt();route();Core.subscribe(function(k){if(k==="quiet")return;if(k==="ui"){applyUI();return}tick(k)});Core.startTicker(1000);
-window.PG.debug={evalAll:evalAll,filterCount:function(st){var o=F.state;F.state=st;var n=filteredRows().length;F.state=o;return n},counts:counts,alertIds:function(){return activeAlerts().map(function(r){return r.i.id})},offlineDevices:offlineDevices,needAttention:function(){return P.filter(function(p){return attnLevel(p)!==null}).length},state:function(id){var p=P.filter(function(x){return x.id===id})[0];return p?{state:p.state,water:p.water,lastKnown:p.water,offline:!!p.offline,lastObs:p.lastObs,r:p.r,seen:p.nodes[0].seen,batt:p.nodes[0].batt,tamper:p.tamper,ack:p.ack,reviewed:p.ack,farmerSeen:(p.incs||[]).length>0&&p.incs.every(function(i){return !!Core.incAckOf(i)&&!Core.incEscalated(i)}),inc:(p.incs||[]).map(function(x){return x.id}),needAck:(p.needAck||[]).length,recovering:!!p.recovering,since:p.since}:null}};
+window.PG.debug={evalAll:evalAll,hist:function(pid,key,range){return buildPts(pById(pid),key,rinfo({range:range}))},obs24:function(pid){return obs24(pById(pid))},coverage:function(pid){var q=pById(pid);return {cov:q.cov,slots:slots24(q),n:obs24(q).length}},filterCount:function(st){var o=F.state;F.state=st;var n=filteredRows().length;F.state=o;return n},counts:counts,alertIds:function(){return activeAlerts().map(function(r){return r.i.id})},offlineDevices:offlineDevices,needAttention:function(){return P.filter(function(p){return attnLevel(p)!==null}).length},state:function(id){var p=P.filter(function(x){return x.id===id})[0];return p?{state:p.state,water:p.water,lastKnown:p.water,offline:!!p.offline,lastObs:p.lastObs,r:p.r,seen:p.nodes[0].seen,batt:p.nodes[0].batt,tamper:p.tamper,ack:p.ack,reviewed:p.ack,farmerSeen:(p.incs||[]).length>0&&p.incs.every(function(i){return !!Core.incAckOf(i)&&!Core.incEscalated(i)}),inc:(p.incs||[]).map(function(x){return x.id}),needAck:(p.needAck||[]).length,recovering:!!p.recovering,since:p.since}:null}};
 })();
