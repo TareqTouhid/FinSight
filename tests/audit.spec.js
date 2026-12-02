@@ -101,6 +101,14 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("A12 farmer status badges are text only", fchip === 0, fchip);
   ok("A12 tooltips explain one concept and carry no recovery counts in the farmer app", !/Simulated demo/.test(fSrc) && !/V21\.2<\/title>/.test(fSrc) && /closes after four normal readings/.test(aSrc));
 
+  /* A13: farmer Settings is short and the farmer never sees recovery confirmation counts */
+  ok("A13 farmer Settings has no policy/status explainer blocks or version text", !/sup-policy|sup-status|About this version/.test(fSrc));
+  const cnt = await Fm().evaluate(() => { FinSightCore.resetPond("PD-103"); FinSightCore.scenario("PD-103", "critical"); FinSightCore.advance(30); FinSightCore.scenario("PD-103", "live"); FinSightCore.advance(15); FS21.render(); location.hash = "#/alerts"; FS21.render(); return document.body.innerText; });
+  ok("A13 recovering text shows no confirmation counts like '2 of 4' or '4 readings'", !/\b\d\s*(\/|of)\s*4\b/.test(cnt) && !/4 (normal )?readings|about 1 hour/i.test(cnt), cnt.slice(0, 200));
+  await Fm().evaluate(() => { location.hash = "#/settings"; FS21.render(); }); await settle();
+  const setLen = await Fm().evaluate(() => document.querySelectorAll(".grp .rw, .grp details").length);
+  ok("A13 farmer Settings has at most 12 rows", setLen <= 12, setLen);
+
   await b.close();
   fails.forEach(f => console.log("FAIL " + f)); passes.forEach(p => console.log("PASS " + p));
   console.log("\n" + passes.length + " passed, " + fails.length + " failed"); process.exit(fails.length ? 1 : 0);
