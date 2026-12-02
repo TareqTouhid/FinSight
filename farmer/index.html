@@ -489,6 +489,42 @@ svg.i,svg.i.s14,svg.i.s16,table.heat td svg.i{stroke-width:1.5}
 svg[data-im].im-loaded{background-color:currentColor;mask-size:contain;mask-repeat:no-repeat;mask-position:center;-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;stroke:none;fill:none}
 svg[data-im].im-loaded>*{visibility:hidden}
 @media(forced-colors:active){svg[data-im].im-loaded{forced-color-adjust:none}}
+/* ---------- V22 data monitoring (bar charts, reference style) ---------- */
+.seg.tabs{background:var(--metric);padding:.25rem}
+.seg.tabs .btn{min-height:2.5rem;font-size:var(--fs-14);line-height:var(--lh-14);font-weight:500;color:var(--text-2);padding:0 var(--sp-1)}
+.seg.tabs .btn[aria-pressed="true"]{color:var(--primary);font-weight:600}
+.dm-scope{gap:var(--sp-3)}
+.dm-sub{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2)}
+.dm-sub .select-wrap.pill{width:auto;max-width:60%}
+.dm-sub .select-wrap.pill select{border:0;border-radius:var(--r-badge);background:var(--card);box-shadow:var(--elev-1);padding:var(--sp-2) 2.5rem var(--sp-2) var(--sp-4);font-size:var(--fs-14);line-height:var(--lh-14);font-weight:500;color:var(--text)}
+.dm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--card-gap)}
+.dm-latest{position:relative;overflow:hidden;border-radius:var(--r-card);padding:var(--card-pad);background:var(--kpi-grad);color:var(--on-kpi);display:grid;gap:var(--sp-1);align-content:start;min-height:9.5rem;box-shadow:var(--elev-1)}
+.dm-latest>*{position:relative}
+.dm-latest .dl-waves{position:absolute;right:0;bottom:0;width:75%;height:55%;fill:none;stroke:var(--on-kpi);stroke-opacity:.22;stroke-width:1.5}
+.dm-latest .dl-top{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-1);font-size:var(--fs-14);line-height:var(--lh-14);color:var(--on-kpi-2)}
+.dm-latest .dl-v,.dm-avg .da-v{font-size:var(--fs-28);line-height:var(--lh-28);font-weight:600;font-variant-numeric:tabular-nums}
+.dm-latest .dl-v small,.dm-avg .da-v small{font-size:var(--fs-14);line-height:var(--lh-14);font-weight:400;margin-left:var(--sp-1)}
+.dm-latest .dl-v small{color:var(--on-kpi-2)}.dm-avg .da-v small{color:var(--text-2)}
+.dm-latest .dl-note{font-size:var(--fs-12);line-height:var(--lh-12);color:var(--on-kpi-2)}
+.dm-latest .dl-p{margin-top:auto;font-size:var(--fs-14);line-height:var(--lh-14);color:var(--on-kpi)}
+.dm-avg{gap:var(--sp-1);min-height:9.5rem}
+.dm-avg .da-v{color:var(--text)}
+.mbars{width:100%;height:2rem;display:block}
+.mbars rect{fill:var(--sage);fill-opacity:.75}
+.dm-trend .trend-h{display:flex;justify-content:space-between;align-items:center;color:var(--text-2)}
+.dm-trend .trend-h h2{font-size:var(--fs-20);line-height:var(--lh-20);color:var(--text)}
+.chart.bars .bar.b-ok{fill:var(--sage)}
+.chart.bars .bar.b-warn{fill:var(--warn)}
+.chart.bars .bar.b-crit{fill:var(--crit)}
+.chart.bars .gapb{opacity:.8}
+.chart.bars .grid{stroke-dasharray:3 4}
+.lohi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
+.lohi>div{display:grid;gap:.125rem}
+.lohi>div+div{border-left:1px solid var(--hairline);padding-left:var(--sp-4)}
+.lohi b{font-size:var(--fs-20);line-height:var(--lh-20);font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.lohi b small{font-size:var(--fs-14);font-weight:400;color:var(--text-2);margin-left:var(--sp-1)}
+.dm-foot{display:flex;justify-content:space-between;gap:var(--sp-2);flex-wrap:wrap}
+.dm-foot .cap{display:inline-flex;align-items:center;gap:var(--sp-1)}
 </style>
 </head>
 
@@ -934,7 +970,7 @@ function worstAt(t,r,p){var lv=levelsOf(r,SIM.profile(p,t)),m=0;for(var k in lv)
 function csvFor(e,ds){var rows=["time,pond,dissolved_oxygen_mg_per_l,ph,temperature_c,ec_us_per_cm,water_status,source"];
  ds.raw.forEach(function(x){var d=dateOf(x.t);rows.push(ymd(d)+" "+hh(x.t)+","+e.p.id+","+x.r["do"]+","+x.r.ph+","+x.r.t+","+x.r.ec+","+ST[LVN[worstAt(x.t,x.r,e.p)]].en+",simulated-demo-model")});
  return rows.join("\n")}
-function chartSvg(e,key,w,k){var ds=dataSeries(e,k),R=ds.R,H=208,Lm=44,Rm=14,T=14,B=28,iw=w-Lm-Rm,ih=H-T-B,v=vals(ds,key),span0=ds.to-ds.from;
+function lineChartSvg(e,key,w,k){var ds=dataSeries(e,k),R=ds.R,H=208,Lm=44,Rm=14,T=14,B=28,iw=w-Lm-Rm,ih=H-T-B,v=vals(ds,key),span0=ds.to-ds.from;
  if(!v.length)return {svg:'<p class="sm muted">'+esc(L("এই সময়ে কোনো ডেটা নেই।","No data in this period."))+'</p>',min:null,max:null,ds:ds};
  var segs=SIM.profileSegments(e.p,ds.from,ds.to),lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),mn=lo,mx=hi,bot=T+ih,rx=w-Rm-4,uid="h"+key+k;
  segs.forEach(function(sg){var q=sg.prof;if(key==="do"){lo=Math.min(lo,q.crit);hi=Math.max(hi,q.warn)}else if(key==="ph"){lo=Math.min(lo,q.phLo);hi=Math.max(hi,q.phHi)}else if(key==="t"&&q.t){lo=Math.min(lo,q.t[0]);hi=Math.max(hi,q.t[1])}});
@@ -966,7 +1002,7 @@ function chartSvg(e,key,w,k){var ds=dataSeries(e,k),R=ds.R,H=208,Lm=44,Rm=14,T=1
  if(lastP)s+='<circle class="halo" cx="'+X(lastP.t)+'" cy="'+Y(lastP.r[key])+'" r="9" style="fill:'+col+'"/><circle cx="'+X(lastP.t)+'" cy="'+Y(lastP.r[key])+'" r="4.5" style="fill:'+col+';stroke:var(--card);stroke-width:2"/>';
  return {svg:s+'</svg>',min:mn,max:mx,ds:ds}}
 function profNote(ds,e){return SIM.profileSegments(e.p,ds.from,ds.to).length>1?" "+L("ডটেড রেখা “সীমা বদলেছে” = মজুদের মিশ্রণ বদলের সময়; তার আগের অংশ আগের সীমায় আঁকা।","The line marked “Profile changed” shows when the stocked species changed; the part before it is drawn with the earlier limits."):""}
-function chartNote(key,e){var pr=e.pr;return key==="do"?L("রঙিন অংশ = সতর্ক ও সংকট এলাকা; ড্যাশ রেখা = সীমা।","Shaded zones and dashed lines mark the warning and critical levels."):key==="ph"?L("সবুজ অংশ = "+N(pr.phLo)+"–"+N(pr.phHi)+" সীমা।","Green band = the "+pr.phLo+"–"+pr.phHi+" limit."):key==="t"?(pr.t?L("সবুজ অংশ = মজুদ করা প্রজাতির সীমা। রেখাটি হাবের মাপ; স্যাটেলাইটও অবস্থা হিসাবে ধরা হয়।","Green band = the range shared by the stocked species. The line is the hub; satellites also count towards the status."):L("মজুদ করা প্রজাতির মিলিত তাপমাত্রা-সীমা নেই।","The stocked species share no temperature range.")):L("EC-র নির্ধারিত সীমা নেই, তাই কোনো সীমা-রেখা নেই।","EC has no set range, so there is no limit line.")}
+function chartNote(key,e){var pr=e.pr;return key==="do"?L("ড্যাশ রেখা = সতর্ক ও সংকট সীমা; হলুদ বা লাল বার = সেই সময়ে সীমার নিচে মাপ ছিল।","Dashed lines mark the warning and critical levels; an amber or red bar had readings below them."):key==="ph"?L("ড্যাশ রেখা = "+N(pr.phLo)+"–"+N(pr.phHi)+" সীমা; হলুদ বার = সীমার বাইরে।","Dashed lines = the "+pr.phLo+"–"+pr.phHi+" limit; an amber bar was outside it."):key==="t"?(pr.t?L("ড্যাশ রেখা = মজুদ করা প্রজাতির সীমা। বারগুলো হাবের মাপ; স্যাটেলাইটও অবস্থা হিসাবে ধরা হয়।","Dashed lines = the range shared by the stocked species. Bars are hub readings; satellites also count towards the status."):L("মজুদ করা প্রজাতির মিলিত তাপমাত্রা-সীমা নেই।","The stocked species share no temperature range.")):L("EC-র নির্ধারিত সীমা নেই, তাই কোনো সীমা-রেখা নেই।","EC has no set range, so there is no limit line.")}
 function sparkSvg(ds,k){var W=120,H=32,n=ds.pts.length,v=ds.pts.map(function(x){return x.r[k]});if(n<2)return "";
  var lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),sp=Math.max(hi-lo,.6),mid=(hi+lo)/2;lo=mid-sp/2;hi=mid+sp/2;
  function X(t){return W*(t-ds.from)/(ds.to-ds.from)}function Y(q){return 3+(H-6)*(1-(q-lo)/(hi-lo))}
@@ -975,7 +1011,7 @@ function sparkSvg(ds,k){var W=120,H=32,n=ds.pts.length,v=ds.pts.map(function(x){
  return '<svg class="spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="'+a+'"/><path class="ln" d="'+d+'" vector-effect="non-scaling-stroke"/></svg>'}
 function statsRow(ds,k){var v=vals(ds,k);if(!v.length)return '';
  return '<div class="stats3"><div><span class="cap">'+L("সর্বনিম্ন","Lowest")+'</span><b>'+fv(k,Math.min.apply(0,v))+'</b></div><div><span class="cap">'+L("গড়","Average")+'</span><b>'+fv(k,avgOf(ds,k))+'</b></div><div><span class="cap">'+L("সর্বোচ্চ","Highest")+'</span><b>'+fv(k,Math.max.apply(0,v))+'</b></div></div>'}
-function trendChips(){return '<div class="pchips" role="group" aria-label="'+esc(L("মাপ","Reading"))+'">'+[["do",L("অক্সিজেন","Oxygen")],["ph","pH"],["t",L("তাপ","Temp")],["ec","EC"]].map(function(x){return '<button class="btn" type="button" data-trend="'+x[0]+'" aria-pressed="'+(x[0]===trendKey)+'"><i class="dotf k-'+x[0]+'"></i>'+esc(x[1])+'</button>'}).join("")+'</div>'}
+/* trendChips moved to the bar-chart block below */
 /* time in each water status, from the 15-minute hub slots; slots with no reading count as "No data" (never as good or bad water) */
 function statusHours(e,k){var R=RANGES[k],now=SIM.now(),from=now-R.h*60,hub=e.p.nodes[0],c={normal:0,watch:0,warning:0,critical:0,nodata:0},tot=0;
  SIM.gridTimes(hub,from,now).forEach(function(t){var o=SIM.hubObs(e.p,t);tot++;if(!o)c.nodata++;else c[LVN[worstAt(t,o,e.p)]]++});
@@ -1042,22 +1078,80 @@ function kTile(k,ds,e){var q=kpiOf(ds,k),pr=e.pr,fs=latestState(k,q,e),multi=e.p
   (fs?'<span class="flag"><i class="dotf d-'+fs.c+'" aria-hidden="true"></i>'+esc(fs.t)+'</span>':'')+
   '<span class="kl2"><span class="cap">'+esc(avgLabel())+':</span><b>'+(q?fv(k,q.avg)+(unit?" "+unit:""):"—")+'</b></span>'+
   '<span class="cap">'+esc(lim)+'</span>'+(note?'<span class="cap">'+esc(note)+'</span>':'')+'</div>'}
-function viewData(id){var e=EVAL[id]||EVAL[P[0].id],ds=dataSeries(e,range),R=RANGES[range],pr=PARAMS[trendKey];sel=e.p.id;
- var q=kpiOf(ds,"do");
- var seg='<div class="seg" role="group" aria-label="'+esc(L("সময়কাল","Period"))+'">'+Object.keys(RANGES).map(function(x){return '<button class="btn" type="button" data-range="'+x+'" aria-label="'+esc(RANGES[x]["s"+(lang==="bn"?"b":"e")]+", "+RANGES[x][lang])+'" aria-pressed="'+(x===range)+'">'+esc(RANGES[x]["s"+(lang==="bn"?"b":"e")])+'</button>'}).join("")+'</div>';
- var h='<section class="sec" aria-labelledby="scope-h"><h2 class="sr" id="scope-h">'+L("কোন তথ্য দেখানো হচ্ছে","What is shown")+'</h2><div class="slim"><label class="sr" for="selpond">'+L("পুকুর","Pond")+'</label><span class="select-wrap"><select id="selpond">'+P.map(function(x){return '<option value="'+x.id+'"'+(x.id===e.p.id?' selected':'')+'>'+esc(pondName(x))+' · '+x.id+'</option>'}).join("")+'</select>'+ic("chev","s20")+'</span>'+seg+'</div>'+
-  '<div class="row wrap simrow"><span class="chip plain">'+esc(L("সিমুলেটেড ডেটা","Simulated data"))+'</span><span class="chip plain" data-hubnote="1">'+esc(L("হাবের মাপ","Hub readings"))+'</span><span class="cap">'+esc(ageShort(e))+'</span></div>'+
-  '</section>';
- var fsd=latestState("do",q,e),dnote=avgNote("do",ds,e,q);
- h+='<section class="kpi" aria-labelledby="kpi-l" data-kpi="do" data-avg="'+(q?q.avg:"")+'" data-latest="'+(q?q.last:"")+'" data-state="'+(fsd&&fsd.sev?fsd.sev:"none")+'"><div class="kl"><span id="kpi-l">'+L("সর্বশেষ অক্সিজেন","Latest oxygen")+'</span>'+frChip(e)+'</div>'+
-  '<div class="kv1">'+(q?fv("do",q.last):'—')+'<small>mg/L</small></div>'+
-  (fsd?'<div class="row wrap">'+chip(fsd.sev,fsd.t)+'</div>':'')+
-  '<p class="kd">'+esc(avgLabel())+': <b>'+(q?fv("do",q.avg):'—')+' mg/L</b></p>'+(dnote?'<p class="ks">'+esc(dnote)+'</p>':'')+sparkSvg(ds,"do")+
-  '<p class="ks">'+esc(pondName(e.p))+' · '+L("সতর্ক: "+N(e.pr.warn)+"-এর নিচে · সংকট: "+N(e.pr.crit)+"-এর নিচে (mg/L)","Warning below "+e.pr.warn+" · Critical below "+e.pr.crit+" mg/L")+'</p></section>';
- h+='<div class="kts">'+kTile("ph",ds,e)+kTile("t",ds,e)+kTile("ec",ds,e)+'</div>';
- h+='<section class="sec" aria-labelledby="wt-h"><div class="sec-h"><h2 id="wt-h">'+L("পানির প্রবণতা","Water trends")+'</h2></div><div class="card"><p class="cap q">'+L("প্রশ্ন: মাপ সময়ের সাথে কেমন বদলেছে?","Question: how did the reading change over time?")+'</p>'+trendChips()+
-  '<p class="cap">'+(e.p.nodes.length>1?esc(L("হাবের মাপ · ","Hub readings · ")):"")+esc(pr.l[lang])+' ('+pr.u+') · '+esc(rangeLabel())+'</p><div class="chartbox" data-id="'+e.p.id+'" data-k="'+trendKey+'" data-r="'+range+'"></div>'+statsRow(ds,trendKey)+
-  '<p class="cap">'+esc(chartNote(trendKey,e)+profNote(ds,e))+(ds.big.length?' '+L("হ্যাচ করা অংশ = মাপ আসেনি।","Hatched = no readings."):'')+(st.slog.length?' '+L("ডটেড উল্লম্ব রেখা = প্রিভিউ পরিবর্তনের সময়; তার আগের মান অপরিবর্তিত।","Dotted vertical line = when a preview change started; earlier values are unchanged."):'')+'</p></div></section>';
+/* ---------- bar trend charts (V22 style): hub readings grouped into bars that darken toward "Now" ---------- */
+var BARS={"24h":24,"7d":28,"30d":30};
+function sevLv(key,x,e){if(key==="ec")return 0;var lv=levelsOf(x.r,SIM.profile(e.p,x.t));
+ if(key==="do")return lv["do"]||0;if(key==="ph")return (lv["ph:low"]||lv["ph:high"])?2:0;return (lv["t:high"]||lv["t:low"])?1:0}
+function bucketsOf(e,key,k,ds){ds=ds||dataSeries(e,k);var n=BARS[k]||24,span=(ds.to-ds.from)/n,out=[],i;
+ for(i=0;i<n;i++){var a=ds.from+i*span,b=a+span,rd=ds.raw.filter(function(x){return (i===0?x.t>=a:x.t>a)&&x.t<=b});
+  if(!rd.length){out.push({a:a,b:b,v:null,sev:0,n:0});continue}
+  var s=0,sv=0;rd.forEach(function(x){s+=x.r[key];sv=Math.max(sv,sevLv(key,x,e))});var m=s/rd.length;
+  out.push({a:a,b:b,v:key==="ec"?Math.round(m):r1(m),sev:sv,n:rd.length})}
+ return {ds:ds,n:n,b:out}}
+function agoLabel(k){return {"24h":L("২৪ ঘণ্টা আগে","24h ago"),"7d":L("৭ দিন আগে","7 days ago"),"30d":L("৩০ দিন আগে","30 days ago")}[k]}
+function barScale(e,key,bk,segs){var v=bk.b.filter(function(x){return x.v!=null}).map(function(x){return x.v});
+ var mn=Math.min.apply(0,v),mx=Math.max.apply(0,v),lo=mn,hi=mx;
+ segs.forEach(function(sg){var q=sg.prof;if(key==="do"){hi=Math.max(hi,q.warn)}else if(key==="ph"){lo=Math.min(lo,q.phLo);hi=Math.max(hi,q.phHi)}else if(key==="t"&&q.t){lo=Math.min(lo,q.t[0]);hi=Math.max(hi,q.t[1])}});
+ var base=key==="do"||key==="ec"?0:key==="ph"?Math.max(0,Math.floor(lo-1)):Math.max(0,Math.floor(lo-2));
+ var top=hi+(hi-base)*.08;if(top-base<(key==="ec"?50:1))top=base+(key==="ec"?50:1);
+ return {base:base,top:top,mn:mn,mx:mx}}
+function chartSvg(e,key,w,k){var bk=bucketsOf(e,key,k),ds=bk.ds,v=vals(ds,key);
+ if(!v.length)return {svg:'<p class="sm muted">'+esc(L("এই সময়ে কোনো ডেটা নেই।","No data in this period."))+'</p>',min:null,max:null,ds:ds};
+ var segs=SIM.profileSegments(e.p,ds.from,ds.to),sc=barScale(e,key,bk,segs),H=200,Lm=36,Rm=8,T=12,B=26,iw=w-Lm-Rm,ih=H-T-B,bot=T+ih,span0=ds.to-ds.from,uid="hb"+key+k+w;
+ function X(t){return Lm+iw*(t-ds.from)/span0}function Y(q){return T+ih*(1-(q-sc.base)/(sc.top-sc.base))}
+ var mn=Math.min.apply(0,v),mx=Math.max.apply(0,v);
+ var s='<svg class="chart bars" width="'+w+'" height="'+H+'" viewBox="0 0 '+w+' '+H+'" role="img" aria-label="'+esc(PARAMS[key].l[lang]+", "+PARAMS[key].u+", "+rangeLabel(k)+". "+L("সর্বনিম্ন ","Lowest ")+fv(key,mn)+L(", সর্বোচ্চ ",", highest ")+fv(key,mx)+". "+(ds.big.length?N(ds.big.length)+L(" টি ফাঁক। "," gaps with no readings. "):"")+L("সিমুলেটেড ডেমো","Simulated demo"))+'">';
+ s+='<defs><pattern id="'+uid+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="6" height="6"/><line class="hln" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
+ [sc.top,(sc.top+sc.base)/2,sc.base].forEach(function(gv){var gy=Y(gv);s+='<line class="grid" x1="'+Lm+'" x2="'+(w-Rm)+'" y1="'+gy.toFixed(1)+'" y2="'+gy.toFixed(1)+'"/><text x="'+(Lm-8)+'" y="'+(gy+4).toFixed(1)+'" text-anchor="end">'+fv(key,key==="ec"?Math.round(gv):r1(gv))+'</text>'});
+ var slot=iw/bk.n,bw=Math.max(2,slot*.64),n=bk.n;
+ bk.b.forEach(function(x,i){var cx=Lm+slot*i+(slot-bw)/2,tip=(k==="24h"?hm(x.a)+"–"+hm(x.b):dstr(dateOf(x.a))+" "+hm(x.a))+": ";
+  if(x.v==null){s+='<rect class="gapb" fill="url(#'+uid+')" x="'+cx.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+ih+'" rx="'+Math.min(3,bw/2).toFixed(1)+'"><title>'+esc(tip+L("মাপ নেই","no readings"))+'</title></rect>';return}
+  var y=Math.min(Y(x.v),bot-2),cls=x.sev>=3?"b-crit":x.sev===2?"b-warn":"b-ok",op=cls==="b-ok"?(.34+.56*(n>1?i/(n-1):1)).toFixed(2):"1";
+  s+='<rect class="bar '+cls+'" x="'+cx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(bot-y).toFixed(1)+'" rx="'+Math.min(3,bw/2).toFixed(1)+'" style="fill-opacity:'+op+'"><title>'+esc(tip+fv(key,x.v)+(PARAMS[key].u==="pH"?"":" "+PARAMS[key].u))+'</title></rect>'});
+ segs.forEach(function(sg,si){var q=sg.prof,x0=X(sg.a),x1=X(sg.b),lab=(x1-x0)>90,ax=si===segs.length-1?w-Rm-2:x1-4;
+  if(key==="do"){s+='<line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.warn)+'" y2="'+Y(q.warn)+'"/><line class="th-c" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.crit)+'" y2="'+Y(q.crit)+'"/>';
+   if(lab)s+='<text class="lbl-w" text-anchor="end" x="'+ax+'" y="'+(Y(q.warn)-5)+'">'+L("সতর্ক ","Warning ")+N(q.warn)+'</text><text class="lbl-c" text-anchor="end" x="'+ax+'" y="'+(Y(q.crit)-5)+'">'+L("সংকট ","Critical ")+N(q.crit)+'</text>'}
+  if(key==="ph"){s+='<line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.phHi)+'" y2="'+Y(q.phHi)+'"/><line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.phLo)+'" y2="'+Y(q.phLo)+'"/>';
+   if(lab)s+='<text class="lbl-w" text-anchor="end" x="'+ax+'" y="'+(Y(q.phHi)-5)+'">'+L("সীমা ","Limit ")+N(q.phHi)+'</text><text class="lbl-w" text-anchor="end" x="'+ax+'" y="'+(Y(q.phLo)-5)+'">'+L("সীমা ","Limit ")+N(q.phLo)+'</text>'}
+  if(key==="t"&&q.t)s+='<line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.t[1])+'" y2="'+Y(q.t[1])+'"/><line class="th-w" x1="'+x0+'" x2="'+x1+'" y1="'+Y(q.t[0])+'" y2="'+Y(q.t[0])+'"/>'});
+ var scn=st.slog.filter(function(g){return g.type!=="satdrift"&&g.type!=="resume"&&g.type!=="devclose"&&(g.t0||g.t)>ds.from&&(g.t0||g.t)<=ds.to}).map(function(g){return g.t0||g.t});
+ if(scn.length){var sx=X(Math.min.apply(0,scn));s+='<line class="scn" x1="'+sx+'" x2="'+sx+'" y1="'+T+'" y2="'+bot+'"/>'}
+ segs.forEach(function(sg){if(!sg.change)return;var px=X(sg.a);s+='<line class="pch" data-profile-change="1" x1="'+px+'" x2="'+px+'" y1="'+T+'" y2="'+bot+'"/><text class="lbl-p" x="'+(px+4)+'" y="'+(T+12)+'">'+esc(L("সীমা বদলেছে","Profile changed"))+'</text>'});
+ s+='<text x="'+Lm+'" y="'+(H-6)+'" text-anchor="start">'+esc(agoLabel(k))+'</text><text x="'+(w-Rm)+'" y="'+(H-6)+'" text-anchor="end">'+esc(L("এখন","Now"))+'</text>';
+ return {svg:s+'</svg>',min:mn,max:mx,ds:ds}}
+function miniBars(bk){var v=bk.b.filter(function(x){return x.v!=null}).map(function(x){return x.v});if(v.length<2)return "";
+ var lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),sp=Math.max(hi-lo,1e-6),W=bk.n*6,H=32,s='';
+ bk.b.forEach(function(x,i){if(x.v==null)return;var h=10+22*(x.v-lo)/sp;s+='<rect x="'+(i*6+1.25)+'" y="'+(H-h).toFixed(1)+'" width="3.5" height="'+h.toFixed(1)+'" rx="1.75"/>'});
+ return '<svg class="mbars" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'+s+'</svg>'}
+var PICON={"do":"bubbles",ph:"drop",t:"thermo",ec:"waves"},PSHORT={"do":["অক্সিজেন","Oxygen"],ph:["pH","pH"],t:["তাপমাত্রা","Temperature"],ec:["EC","EC"]};
+function pShort(k){return L(PSHORT[k][0],PSHORT[k][1])}
+function unitOf(k){return {"do":"mg/L",ph:"",t:"°C",ec:"µS/cm"}[k]}
+function limitText(k,e){var pr=e.pr;return k==="do"?L("সতর্ক: "+N(pr.warn)+"-এর নিচে · সংকট: "+N(pr.crit)+"-এর নিচে","Warning below "+pr.warn+" · Critical below "+pr.crit):k==="ph"?L("সীমা ","Limit ")+N(pr.phLo)+"–"+N(pr.phHi):k==="t"?(pr.t?L("প্রজাতির সীমা ","Species range ")+N(pr.t[0])+"–"+N(pr.t[1])+" °C":L("মিলিত সীমা নেই","No shared range")):L("EC পানির অবস্থা বদলায় না","EC does not change the status")}
+var WAVES='<svg class="dl-waves" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C40 30 80 20 120 34 S180 60 200 44"/><path d="M0 80 C50 46 90 40 130 52 S185 74 200 64"/><path d="M20 80 C60 58 100 56 140 66 S190 82 200 80"/></svg>';
+function trendChips(){return '<div class="seg tabs" role="group" aria-label="'+esc(L("মাপ","Reading"))+'">'+[["do",L("অক্সিজেন","Oxygen")],["ph","pH"],["t",L("তাপ","Temp")],["ec","EC"]].map(function(x){return '<button class="btn" type="button" data-trend="'+x[0]+'" aria-pressed="'+(x[0]===trendKey)+'">'+esc(x[1])+'</button>'}).join("")+'</div>'}
+function lohiRow(ds,k){var v=vals(ds,k),u=unitOf(k);if(!v.length)return '';
+ return '<div class="lohi"><div><span class="cap">'+L("সর্বনিম্ন","Lowest")+'</span><b>'+fv(k,Math.min.apply(0,v))+(u?'<small>'+u+'</small>':'')+'</b></div><div><span class="cap">'+L("সর্বোচ্চ","Highest")+'</span><b>'+fv(k,Math.max.apply(0,v))+(u?'<small>'+u+'</small>':'')+'</b></div></div>'}
+function viewData(id){var e=EVAL[id]||EVAL[P[0].id],ds=dataSeries(e,range),R=RANGES[range],pr=PARAMS[trendKey],k=trendKey,u=unitOf(k);sel=e.p.id;
+ var q=kpiOf(ds,k),fs=latestState(k,q,e),bk=bucketsOf(e,k,range,ds);
+ var RL={"24h":L("২৪ ঘণ্টা","24 hours"),"7d":L("৭ দিন","7 days"),"30d":L("৩০ দিন","30 days")};
+ var seg='<div class="seg tabs" role="group" aria-label="'+esc(L("সময়কাল","Period"))+'">'+Object.keys(RANGES).map(function(x){return '<button class="btn" type="button" data-range="'+x+'" aria-label="'+esc(RANGES[x][lang])+'" aria-pressed="'+(x===range)+'">'+esc(RL[x])+'</button>'}).join("")+'</div>';
+ var h='<section class="sec dm-scope" aria-labelledby="scope-h"><h2 class="sr" id="scope-h">'+L("কোন তথ্য দেখানো হচ্ছে","What is shown")+'</h2>'+
+  '<div class="dm-sub"><span class="cap">'+esc(e.p.id)+' · '+L("মাপের ইতিহাস","Reading history")+'</span><label class="sr" for="selpond">'+L("পুকুর","Pond")+'</label><span class="select-wrap pill"><select id="selpond">'+P.map(function(x){return '<option value="'+x.id+'"'+(x.id===e.p.id?' selected':'')+'>'+esc(pondName(x))+'</option>'}).join("")+'</select>'+ic("chev","s20")+'</span></div>'+
+  seg+trendChips()+'</section>';
+ h+='<section class="dm-grid" aria-label="'+esc(pShort(k))+'">'+
+  '<div class="dm-latest" data-kpi="'+k+'" data-avg="'+(q?q.avg:"")+'" data-latest="'+(q?q.last:"")+'" data-state="'+(fs&&fs.sev?fs.sev:"none")+'">'+WAVES+
+   '<div class="dl-top"><span>'+L("সর্বশেষ মাপ","Latest reading")+'</span>'+ic(PICON[k],"s20")+'</div>'+
+   '<div class="dl-v">'+(q?fv(k,q.last):"—")+(u&&q?'<small>'+u+'</small>':'')+'</div>'+
+   (fs?(fs.sev?'<div class="dl-chip">'+chip(fs.sev,fs.t)+'</div>':'<div class="dl-note">'+esc(fs.t)+'</div>'):'')+
+   '<span class="dl-p">'+esc(pShort(k))+'</span></div>'+
+  '<div class="card dm-avg"><span class="cap">'+L("গড় মাপ","Average reading")+'</span>'+
+   '<div class="da-v">'+(q?fv(k,q.avg):"—")+(u&&q?'<small>'+u+'</small>':'')+'</div>'+miniBars(bk)+
+   '<span class="cap">'+esc(avgLabel())+'</span></div></section>';
+ h+='<section class="sec" aria-labelledby="wt-h"><div class="card dm-trend"><div class="trend-h"><h2 id="wt-h">'+L(pShort(k)+"-এর প্রবণতা",pShort(k)+" trend")+'</h2>'+ic("chart","s20")+'</div>'+
+  '<p class="cap">'+(e.p.nodes.length>1?esc(L("হাবের মাপ · ","Hub readings · ")):esc(L("মাপ · ","Readings · ")))+esc(rangeLabel())+'</p>'+
+  '<div class="chartbox" data-id="'+e.p.id+'" data-k="'+k+'" data-r="'+range+'"></div>'+lohiRow(ds,k)+
+  '<p class="cap">'+esc(limitText(k,e))+(k!=="ec"?". ":" · ")+esc(chartNote(k,e)+profNote(ds,e))+(ds.big.length?' '+L("হ্যাচ করা = মাপ আসেনি।","Hatched = no readings."):'')+(st.slog.length?' '+L("ডটেড উল্লম্ব রেখা = প্রিভিউ পরিবর্তনের সময়।","Dotted vertical line = when a preview change started."):'')+'</p>'+
+  '<div class="dm-foot"><span class="cap">'+ic("tick","s14")+esc(L("সিমুলেটেড ডেটা","Simulated data"))+'</span><span class="cap" data-hubnote="1">'+esc(ageShort(e))+'</span></div></div></section>';
  return h+statusCard(e)+heatCard(e)+coverCard(e,range)+histCard(e,ds,range)}
 /* ---------- Pond details: identity, needs attention, next steps, readings, trends, devices, information, history ---------- */
 function secHead(title,right,id){return '<div class="sec-h"><h2 id="'+id+'">'+esc(title)+'</h2>'+(right||'')+'</div>'}
