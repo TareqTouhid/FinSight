@@ -575,6 +575,11 @@ function guardCard(p){var g=p.guard;if(!g)return "";var armed=ngArmed(),run=g.ar
  '<dt>Last started</dt><dd>'+histWhen({d:arl.d,t:arl.t})+' at DO '+arl.doAt+' mg/L, ran '+(arl.mins/60)+' h.</dd>':'<dt>Auto aerator</dt><dd>Not fitted. This pond has the night guard only.</dd>')+'</dl>'+
  '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-toast="Night guard paused for 2 hours">I\'m at the pond</button>'+(run?'<button class="btn sm" data-toast="Switch-off request recorded. The monitoring device has not confirmed it.">Switch aerator off</button>':"")+'</div>'+
  '<p class="small muted" style="margin:var(--sp-3) 0 0">Limits: water sensors see poison only after it is in the water and cannot tell who did it. The night guard acts before that. Expect false alarms (dogs, cattle, family) and a few weeks of tuning per site. The aerator helps with low oxygen; it does not neutralise poison. A manual override switch stays on site.</p></div>'}
+function alertStatus(p){var inc=p.incs||[];
+ if(!inc.length)return p.state==="offline"?"Check power and signal; technician: "+D.TECH[p.district]:"";
+ if(p.needAck&&p.needAck.length)return p.needAck.length>1?p.needAck.length+" incidents need review":"Needs review";
+ if(p.recovering)return "Reviewed. Recovering: still confirming";
+ return inc.length>1?"All "+inc.length+" incidents reviewed":"Reviewed";}
 function todoCard(p){if(p.state==="normal")return "";var a=alertType(p),ex=alertExtras(p),bn=todoOf(a.x,p,"bn"),nt=adminNote(p);
  return '<div class="card todo-card"><h3>What to do now</h3><p class="todo-t">'+esc(todoOf(a.x,p))+'</p>'+(bn?'<p class="todo-bn" lang="bn">'+esc(bn)+'</p>':"")+
   (ex.length?'<h4 class="todo-h">Also on this pond</h4><ul class="todo-l">'+ex.map(function(e){return '<li><b>'+esc(e.l)+'</b>: '+esc(todoOf(e.x,p))+'</li>'}).join("")+'</ul>':"")+
@@ -663,7 +668,8 @@ function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",m=h.
  var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["messages","devices","species","history"].indexOf(r)>=0);closeMore();
  if(pnd)showDrawer(pnd.id);else hideDrawer()}
 function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-tbl","data-df","data-prot"];
- for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}return null}
+ for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}
+ var al=f.getAttribute("aria-label"),hr=f.tagName==="A"?f.getAttribute("href"):null;if(hr)return 'a[href="'+hr.replace(/"/g,"")+'"]';if(al&&al.indexOf('"')<0)return f.tagName.toLowerCase()+'[aria-label="'+al+'"]';return null}
 function hcOn(){return document.documentElement.dataset.contrast==="high"}
 function footer(){return '<footer class="pgfoot">Species limits are drafts pending expert review. <button type="button" class="linkbtn cbtn" data-contrast-btn aria-pressed="'+hcOn()+'">Accessible colours: '+(hcOn()?"On":"Off")+'</button></footer>'}
 function render(force){var f=document.activeElement;closeAM();if(!force&&f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.closest("#main"))return;

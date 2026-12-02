@@ -109,6 +109,58 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const setLen = await Fm().evaluate(() => document.querySelectorAll(".grp .rw, .grp details").length);
   ok("A13 farmer Settings has at most 12 rows", setLen <= 12, setLen);
 
+  /* A14: live updates keep focus, typed text, open sections and scroll position (both apps) */
+  await A().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); location.hash = "#/ponds"; }); await settle();
+  const aq = await A().evaluate(() => { const q = document.querySelector("#fq"); if (!q) return null; q.focus(); q.value = "PD-1"; q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(4, 4); FinSightCore.advance(15); const n = document.querySelector("#fq"); return { same: n === document.activeElement, val: n && n.value }; });
+  await settle();
+  const aq2 = await A().evaluate(() => { const n = document.querySelector("#fq"); return { focus: n === document.activeElement, val: n && n.value }; });
+  ok("A14 admin search keeps its text and focus across a live update", aq2.focus && aq2.val === "PD-1", JSON.stringify([aq, aq2]));
+  const dr = await A().evaluate(() => { location.hash = "#/pond/PD-103"; return true; }); await settle();
+  const dr1 = await A().evaluate(() => { const d = document.querySelector("#drawer"); if (!d || !d.classList.contains("on")) return null; const b = [...d.querySelectorAll("button, a[href], summary")].find(x => x.offsetParent); if (!b) return null; b.focus(); return { id: d.querySelector("h2, h3") && d.querySelector("h2, h3").textContent, f: b.outerHTML.slice(0, 80) }; });
+  await A().evaluate(() => FinSightCore.advance(10)); await settle();
+  const dr2 = await A().evaluate(() => { const d = document.querySelector("#drawer"); return { on: d.classList.contains("on"), f: document.activeElement && document.activeElement.outerHTML.slice(0, 80) }; });
+  ok("A14 admin alert drawer stays open and keeps focus across a live update", dr !== null && dr1 !== null && (dr2.on && dr2.f === dr1.f), JSON.stringify([dr1, dr2]));
+  await A().evaluate(() => { location.hash = "#/alerts"; }); await settle();
+  const aa = await A().evaluate(() => { const b = document.querySelector("#main [data-open], #main button"); if (!b) return null; b.focus(); return b.outerHTML.slice(0, 60); });
+  await A().evaluate(() => FinSightCore.advance(5)); await settle();
+  const aa2 = await A().evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+  ok("A14 admin keeps keyboard focus on the same control across a live update", aa === null || aa === aa2, JSON.stringify([aa, aa2]));
+  await Fm().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); location.hash = "#/settings"; FS21.render(); }); await settle();
+  const fs1 = await Fm().evaluate(() => { const d = document.querySelector('details[data-d="sup-report"]'); d.open = true; d.dispatchEvent(new Event("toggle")); const t = document.querySelector("#report"); t.focus(); t.value = "pump is noisy"; t.dispatchEvent(new Event("input", { bubbles: true })); FinSightCore.advance(15); return true; });
+  await settle();
+  const fs2 = await Fm().evaluate(() => { const d = document.querySelector('details[data-d="sup-report"]'), t = document.querySelector("#report"); return { open: d && d.open, val: t && t.value, focus: t === document.activeElement }; });
+  ok("A14 farmer keeps an open section and typed text across a live update", fs2.open && fs2.val === "pump is noisy", JSON.stringify(fs2));
+  ok("A14 farmer keeps keyboard focus in the field being typed in", fs2.focus, JSON.stringify(fs2));
+  await Fm().evaluate(() => { location.hash = "#/alerts"; FS21.render(); }); await settle();
+  const ffa = await Fm().evaluate(() => { const b = document.querySelector("#main button, #main a[href]"); if (!b) return null; b.focus(); return b.outerHTML.slice(0, 60); });
+  await Fm().evaluate(() => FinSightCore.advance(5)); await settle();
+  const ffa2 = await Fm().evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+  ok("A14 farmer keeps keyboard focus on the same control across a live update", ffa === null || ffa === ffa2, JSON.stringify([ffa, ffa2]));
+  await Fm().evaluate(() => { location.hash = "#/home"; FS21.render(); }); await settle();
+  const sc = await Fm().evaluate(() => { const s = document.querySelector(".app-scroll"); s.scrollTop = 120; return s.scrollTop; });
+  await Fm().evaluate(() => FinSightCore.advance(5)); await settle();
+  const sc2 = await Fm().evaluate(() => document.querySelector(".app-scroll").scrollTop);
+  ok("A14 farmer keeps scroll position across a live update", sc === 0 || sc2 === sc, sc + " -> " + sc2);
+
+  /* A15: every pond opens in the admin drawer and pond page without errors; read states belong to the recipients who read */
+  await A().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); }); await settle();
+  const errsBefore = fails.length;
+  const drawers = await A().evaluate(async () => { const out = []; for (const p of PG.PONDS) { location.hash = "#/pond/" + p.id; await new Promise(r => setTimeout(r, 30)); const d = document.querySelector("#drawer"); out.push([p.id, d.classList.contains("on") && d.textContent.indexOf(p.id) >= 0]); } location.hash = "#/ponds"; return out.filter(x => !x[1]).map(x => x[0]); });
+  ok("A15 admin drawer opens with the pond's own details for all 50 ponds, with no script errors", drawers.length === 0 && fails.length === errsBefore, JSON.stringify(drawers.slice(0, 5)) + " errors:" + (fails.length - errsBefore));
+  await A().evaluate(() => { FinSightCore.sendMessage({ scope: "all", type: "Info", text: "All ponds test", from: "Admin" }); FinSightCore.sendMessage({ scope: "pond", pond: "PD-110", type: "Info", text: "Other farmer only", from: "Admin" }); }); await settle();
+  const mids = await A().evaluate(() => FinSightCore.msgs().slice(-2).map(m => m.id));
+  await Fm().evaluate(id => FinSightCore.markRead(id), mids[0]); await settle();
+  const sent = await A().evaluate(() => { location.hash = "#/messages"; return null; }); await settle();
+  const rdTxt = await A().evaluate(() => { const m = PG.MESSAGES.slice(0, 2); return m.map(x => x.text + " | " + x.inapp); });
+  ok("A15 a message to all 50 ponds read by one farmer shows 2 read (that farmer's ponds), not 50", /All ponds test \| saved for 50 . 2 read/.test(rdTxt.join("\n")) || /All ponds test.*saved for 50.*2 read/.test(JSON.stringify(rdTxt)), JSON.stringify(rdTxt));
+  ok("A15 a message to another farmer's pond stays unread and is not shown in this farmer's inbox", /Other farmer only.*0 read/.test(JSON.stringify(rdTxt)), JSON.stringify(rdTxt));
+  const inbox = await Fm().evaluate(() => { FS21.render(); location.hash = "#/messages"; FS21.render(); return document.body.innerText.indexOf("Other farmer only") >= 0; });
+  ok("A15 the farmer inbox does not contain a message addressed to a different pond", inbox === false, String(inbox));
+
+  /* A16: every unit (hub and satellites) of all 50 ponds has the same state in the admin and in the engine */
+  const unitBad = await A().evaluate(() => { PG.debug.evalAll(); const E = FinSightCore.engine(), now = FinSightCore.now(), bad = []; let n = 0; PG.PONDS.forEach(p => { (p.units || []).forEach((u, i) => { n++; const eu = E.unitState(p, p.nodes[i]); if (!eu || eu.st !== u.st) bad.push([p.id, i, u.st, eu && eu.st]); }); }); return { n, bad: bad.slice(0, 6), nBad: bad.length }; });
+  ok("A16 every unit state in the admin equals the engine's (" + unitBad.n + " units)", unitBad.n >= 50 && unitBad.nBad === 0, JSON.stringify(unitBad));
+
   await b.close();
   fails.forEach(f => console.log("FAIL " + f)); passes.forEach(p => console.log("PASS " + p));
   console.log("\n" + passes.length + " passed, " + fails.length + " failed"); process.exit(fails.length ? 1 : 0);

@@ -1153,12 +1153,30 @@ function applyTheme(){var t=theme==="auto"?(matchMedia("(prefers-color-scheme: d
  var m=$('meta[name=theme-color]');if(m){var c=getComputedStyle(document.documentElement).getPropertyValue("--bar").trim();if(c)m.content=c}}
 function applyLang(){document.documentElement.lang=lang;document.title="FinSight Farmer – simulator demo"}
 var focusNext=false;
+/* A live update rebuilds the page; keep the reader's place: focus, selection, typed text, scroll. Open sections are kept by OPEN. */
+function fkeyOf(f){if(!f||f===document.body||!f.closest||!f.closest("#main"))return null;if(f.id)return "#"+f.id;
+ var as=["data-fk","data-lang","data-theme","data-rng","data-range","data-go","data-inc","data-ack","data-d","data-clock","data-tab","data-k","data-id"],i,a=[];
+ for(i=0;i<as.length;i++)if(f.hasAttribute(as[i]))a.push("["+as[i]+'="'+f.getAttribute(as[i]).replace(/"/g,"")+'"]');
+ if(f.tagName==="A"&&f.getAttribute("href"))a.push('[href="'+f.getAttribute("href")+'"]');
+ return a.length?f.tagName.toLowerCase()+a.join(""):null}
+function snapUI(){var f=document.activeElement,sc=document.querySelector(".app-scroll"),vals={};
+ document.querySelectorAll("#main textarea[id],#main input[id]").forEach(function(e){if(e.type!=="checkbox"&&e.type!=="radio")vals[e.id]=e.value});
+ return {key:fkeyOf(f),a:f&&f.selectionStart!=null?[f.selectionStart,f.selectionEnd]:null,vals:vals,top:sc?sc.scrollTop:0,sum:f&&f.tagName==="SUMMARY"&&f.parentNode.dataset?f.parentNode.dataset.d:null}}
+function restoreUI(k){if(!k)return;var sc=document.querySelector(".app-scroll");
+ Object.keys(k.vals).forEach(function(id){var e=document.getElementById(id);if(e&&e.value!==k.vals[id])e.value=k.vals[id]});
+ if(sc&&!focusNext)sc.scrollTop=k.top;
+ if(focusNext)return;
+ var el=null;try{el=k.key?document.querySelector("#main "+k.key):null}catch(x){}
+ if(!el&&k.sum)el=document.querySelector('#main details[data-d="'+k.sum+'"] > summary');
+ if(el&&el!==document.activeElement){el.focus({preventScroll:true});if(k.a&&el.setSelectionRange){try{el.setSelectionRange(k.a[0],k.a[1])}catch(x){}}}}
 function render(){
  evalAll();applyLang();applyTheme();var r=route(),h;
  if(r.name==="pond"&&!EVAL[r.a])r.name="home";
  if(r.name==="pond"){h=viewPond(r.a)}else if(r.name==="alerts")h=viewAlerts(EVAL[r.a]?r.a:null);else if(r.name==="data")h=viewData(EVAL[r.a]?r.a:sel);else if(r.name==="messages")h=viewMessages();else if(r.name==="settings")h=viewSettings();else{h=viewHome();r.name="home"}
  $("#hdr-slot").innerHTML=r.name==="home"?homeHeader():pageHeader(r);
+ var keep=snapUI();
  $("#main").innerHTML=h;
+ restoreUI(keep);
  $("#skip").textContent=L("মূল অংশে যান","Skip to content");
  $("#foot-row").textContent=window.top===window?L("প্রিভিউ · সিমুলেটেড ডেটা, লাইভ পর্যবেক্ষণ নয়","Preview · simulated data, not live monitoring"):"";
  drawCharts();
