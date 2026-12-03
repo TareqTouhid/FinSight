@@ -524,6 +524,12 @@ var C={scope:"pond",district:"Mymensingh",pond:"PD-105",type:"Advice",text:""};
 function recipients(){return C.scope==="all"?P:C.scope==="district"?P.filter(function(p){return p.district===C.district}):P.filter(function(p){return p.id===C.pond})}
 var MF={type:"all",district:"all"};
 function ckey(){return recipients().length+'|'+C.text+'|'+C.scope+C.pond+C.district+C.type}
+function fmtDate(iso){var m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],a=iso.split("-");return (+a[2])+" "+m[+a[1]-1]+" "+a[0]}
+function viewChangelog(){var C=window.FINSIGHT_CHANGELOG||[];
+ return head("Change log")+'<p class="muted" style="margin:0 0 var(--sp-4)">What changed in the admin dashboard and the farmer app, newest first.</p>'+
+ C.map(function(e){return '<section class="card cl-entry" aria-labelledby="cl-'+e.v+'" style="margin-bottom:var(--sp-4)"><div class="tc-h" style="padding:0 0 var(--sp-3)"><h2 id="cl-'+e.v+'">v'+e.v+' · '+esc(e.title.en)+'</h2><span class="muted">'+fmtDate(e.date)+'</span></div>'+
+  '<h3>Admin dashboard</h3><ul class="cl-list">'+e.admin.map(function(t){return '<li>'+esc(t)+'</li>'}).join("")+'</ul>'+
+  '<h3 style="margin-top:var(--sp-3)">Farmer app</h3><ul class="cl-list">'+e.farmer.map(function(t){return '<li>'+esc(t.en)+'</li>'}).join("")+'</ul></section>'}).join("")}
 function viewMessages(){var rc=recipients(),msgs=D.MESSAGES.filter(function(m){return (MF.type==="all"||m.t===MF.type)&&(MF.district==="all"||m.scope.indexOf(MF.district)>=0||m.scope.indexOf("All 50")===0)});
  return head("Messages")+
  '<div class="split"><div class="card"><h2>Compose</h2><label for="cs" style="margin-top:0">Recipients</label><div class="toolbar" style="margin:0"><select id="cs"><option value="pond"'+(C.scope==="pond"?" selected":"")+'>One pond</option><option value="district"'+(C.scope==="district"?" selected":"")+'>A district</option><option value="all"'+(C.scope==="all"?" selected":"")+'>All 50 ponds</option></select>'+
@@ -642,19 +648,19 @@ function trapTab(e){var d=$("#drawer"),f=$$('a[href],button:not([disabled]),sele
  if(e.shiftKey&&i===0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}
 (function(){var d=$("#drawer");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-labelledby","drawerTitle");d.removeAttribute("aria-label");d.tabIndex=-1})();
 /* ---------- chrome: rail, bottom nav, header ---------- */
-var NAV=[{r:"overview",l:"Overview",i:"dash"},{r:"ponds",l:"Ponds",i:"fish"},{r:"history",l:"History",i:"cal"},{r:"species",l:"Species & thresholds",i:"bars"},{r:"devices",l:"Devices & field work",i:"router"},{r:"alerts",l:"Alerts",i:"bell"},{r:"messages",l:"Messages",i:"msg"}];
+var NAV=[{r:"overview",l:"Overview",i:"dash"},{r:"ponds",l:"Ponds",i:"fish"},{r:"history",l:"History",i:"cal"},{r:"species",l:"Species & thresholds",i:"bars"},{r:"devices",l:"Devices & field work",i:"router"},{r:"alerts",l:"Alerts",i:"bell"},{r:"messages",l:"Messages",i:"msg"},{r:"changelog",l:"Change log",i:"list"}];
 function buildChrome(){
  $("#rail").innerHTML='<a class="rail-logo" href="#/overview" aria-label="FinSight"><img id="railLogoImg" src="assets/finsight-logo-symbol-96.png" alt="FinSight" width="44" height="43"><span class="rl-text" aria-hidden="true">FinSight</span></a><ul class="rail-nav">'+
   NAV.map(function(n){return '<li><a class="rail-item" href="#/'+n.r+'" data-r="'+n.r+'" data-tip="'+esc(n.l)+'">'+ic(n.i,"s26")+'<span class="lbl">'+esc(n.l)+'</span>'+(n.r==="alerts"?'<b class="count" id="alertCount"></b>':"")+'</a></li>'}).join("")+'</ul>'+
   '<div class="rail-foot"><button class="rail-item small" id="themeBtn" aria-label="Switch light or dark theme" data-tip="Switch light or dark theme"></button><button class="rail-item small" id="railToggle" aria-expanded="false" aria-label="Expand navigation" data-tip="Expand navigation">'+ic("railtoggle","s20")+'<span class="lbl">Collapse</span></button></div>';
  $("#bottomnav").innerHTML='<a href="#/overview" data-r="overview"><span class="pill">'+ic("dash","s24")+'</span>Home</a><a href="#/ponds" data-r="ponds"><span class="pill">'+ic("fish","s24")+'</span>Ponds</a><a href="#/alerts" data-r="alerts"><span class="pill">'+ic("bell","s24")+'</span>Alerts<b class="count" id="alertCount2"></b></a><button id="moreBtn" aria-controls="more" aria-expanded="false"><span class="pill">'+ic("more","s24")+'</span>More</button>';
- $("#more").innerHTML='<a href="#/messages">'+ic("msg")+'Messages</a><a href="#/history">'+ic("cal")+'History</a><a href="#/devices">'+ic("router")+'Devices &amp; field work</a><a href="#/species">'+ic("bars")+'Species &amp; thresholds</a><button data-theme-btn="1">'+ic("moon")+'Switch theme</button>';
+ $("#more").innerHTML='<a href="#/messages">'+ic("msg")+'Messages</a><a href="#/history">'+ic("cal")+'History</a><a href="#/devices">'+ic("router")+'Devices &amp; field work</a><a href="#/species">'+ic("bars")+'Species &amp; thresholds</a><a href="#/changelog">'+ic("list")+'Change log</a><button data-theme-btn="1">'+ic("moon")+'Switch theme</button>';
  $("#searchIcon").innerHTML=ic("search","s20");setThemeIcon();
  var open=false;try{open=localStorage.getItem("aq-rail")==="open"}catch(_){}setRail(open)}
 function setRail(open){$("#app").classList.toggle("rail-open",open);$("#rail").classList.toggle("open",open);var b=$("#railToggle");b.setAttribute("aria-expanded",open);var li=$("#railLogoImg");if(li)li.setAttribute("alt",open?"":"FinSight");var t=open?"Collapse navigation":"Expand navigation";b.setAttribute("aria-label",t);b.setAttribute("data-tip",t);try{localStorage.setItem("aq-rail",open?"open":"closed")}catch(_){}}
 function setThemeIcon(){var dark=document.documentElement.dataset.theme==="dark";$("#themeBtn").innerHTML=ic(dark?"sun":"moon","s20")}
 /* ---------- router ---------- */
-var VIEWS={overview:viewOverview,ponds:viewPonds,history:viewHistory,alerts:viewAlerts,messages:viewMessages,devices:viewDevices,species:viewSpecies};
+var VIEWS={overview:viewOverview,ponds:viewPonds,history:viewHistory,alerts:viewAlerts,messages:viewMessages,devices:viewDevices,species:viewSpecies,changelog:viewChangelog};
 var cur="ponds",lastCur=null,pendingTop=false;
 /* The hash decides what is open: #/<page> shows a page, #/pond/PD-xxx shows the drawer over whichever page was underneath (Ponds when loaded directly). */
 function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",m=h.match(/^pond\/(.+)$/),pnd=m?P.filter(function(x){return x.id===m[1]})[0]:null,r;
@@ -665,7 +671,7 @@ function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",m=h.
  render(true);
  if(lastCur!==r||pendingTop){window.scrollTo(0,0);pendingTop=false}lastCur=r;
  $$("[data-r]").forEach(function(a){var on=a.dataset.r===r;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
- var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["messages","devices","species","history"].indexOf(r)>=0);closeMore();
+ var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["messages","devices","species","history","changelog"].indexOf(r)>=0);closeMore();
  if(pnd)showDrawer(pnd.id);else hideDrawer()}
 function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-tbl","data-df","data-prot"];
  for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}
@@ -697,7 +703,7 @@ function tick(kind){minutes=Core.now();syncMsgs();evalAll();$("#clock").textCont
  if(cur!=="messages"&&cur!=="history")render();if(drawerId)renderDrawer()}
 function applyUI(){var u=Core.ui(),t=u.theme;if(t==="auto")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;if($("#themeBtn"))setThemeIcon()}}
 /* ---------- accessibility helpers ---------- */
-var TT={overview:"Overview",ponds:"Ponds",history:"History",alerts:"Alerts",messages:"Messages",devices:"Devices & field work",species:"Species & thresholds"};
+var TT={overview:"Overview",ponds:"Ponds",history:"History",alerts:"Alerts",messages:"Messages",devices:"Devices & field work",species:"Species & thresholds",changelog:"Change log"};
 function syncTitle(){var t=TT[cur]||"Ponds";if(cur==="alerts")t+=" ("+activeAlerts().length+")";document.title=(F.sel?F.sel+" – ":"")+t+" – FinSight"}
 /* SVG text and pin hit areas are sized in real pixels: --k is the scale from viewBox units to CSS pixels */
 function fixSvg(root){$$("svg[data-vbw]",root||document).forEach(function(sv){var rc=sv.getBoundingClientRect(),w=rc.width,vb=(sv.getAttribute("viewBox")||"").split(" "),k=w?w/(+sv.getAttribute("data-vbw")):1;if(sv.classList.contains("map")&&vb.length===4&&rc.height)k=Math.min(w/(+vb[2]),rc.height/(+vb[3]));if(!(k>0))k=1;sv.style.setProperty("--k",k.toFixed(3));

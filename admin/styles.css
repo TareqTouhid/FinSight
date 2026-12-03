@@ -858,3 +858,5 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 .btn:active:not(:disabled){transform:scale(.98)}
 .seg button{transition:background-color var(--m-seg) var(--m-ease),color var(--m-seg) var(--m-ease)}
 .morefilters{display:flex;flex-wrap:wrap;gap:var(--sp-3);flex-basis:100%}
+
+.cl-list{margin:0;padding-left:var(--sp-5);display:grid;gap:var(--sp-1)}
