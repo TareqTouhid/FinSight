@@ -840,12 +840,11 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 @media (max-width:640px){.pm .slist{grid-template-columns:repeat(2,minmax(0,1fr))}.pm .slist li:nth-child(n+3){border-top:var(--bw) solid var(--border-card)}}
 @media (max-width:420px){.pm .slist{grid-template-columns:minmax(0,1fr)}.pm .slist li:nth-child(n+2){border-top:var(--bw) solid var(--border-card)}}
 
-/* v34: Ponds filters (search + selects + sort) stay on one row from 1280px; view toggle removed, freed width goes to the controls */
+/* v34 (updated): Ponds filters (Status, Species, Area, Sort, Devices, Protection) stay on one row from 1280px; pond search lives only in the top bar */
 @media (min-width:1280px){
-  .toolbar:has(#fq){flex-wrap:nowrap;gap:var(--sp-2)}
-  .toolbar:has(#fq)>*{flex:1 1 auto;min-width:0}
-  .toolbar:has(#fq) .search{flex:1.5 1 10rem}
-  .toolbar:has(#fq) select{width:auto;max-width:none;padding-right:var(--sp-8)}
+  .toolbar:has(#fst){flex-wrap:nowrap;gap:var(--sp-2)}
+  .toolbar:has(#fst)>*{flex:1 1 auto;min-width:0}
+  .toolbar:has(#fst) select{width:auto;max-width:none;padding-right:var(--sp-8)}
 }
 
 /* v43: Nodes table, Last update on one line, notes in one plain style */
@@ -857,7 +856,6 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 .btn,.iconbtn{transition:background-color var(--m-hover) var(--m-ease),border-color var(--m-hover) var(--m-ease),color var(--m-hover) var(--m-ease),transform var(--m-press) var(--m-ease)}
 .btn:active:not(:disabled){transform:scale(.98)}
 .seg button{transition:background-color var(--m-seg) var(--m-ease),color var(--m-seg) var(--m-ease)}
-.morefilters{display:flex;flex-wrap:wrap;gap:var(--sp-3);flex-basis:100%}
 
 .cl-list{margin:0;padding-left:var(--sp-5);display:grid;gap:var(--sp-1)}
 
