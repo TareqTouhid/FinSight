@@ -537,9 +537,8 @@ svg[data-im].im-loaded>*{visibility:hidden}
 /* ---------- voice alerts: steady badge, ONE short arrival pulse (never repeating), large replay ---------- */
 .vsec{display:grid;gap:var(--card-gap)}
 .vlist{list-style:none;margin:0;padding:0;display:grid;gap:var(--card-gap)}
-.vcard{background:var(--card);border-radius:var(--r-card);box-shadow:var(--elev-1);padding:var(--card-pad);display:grid;gap:var(--sp-3);border-inline-start:6px solid var(--warn);min-width:0}
-.vcard.urgent{border-inline-start-color:var(--crit);background:var(--crit-bg)}
-.vcard.care{border-inline-start-color:var(--warn)}
+.vcard{background:var(--card);border-radius:var(--r-card);box-shadow:var(--elev-1);padding:var(--card-pad);display:grid;gap:var(--sp-3);min-width:0}
+.vcard.urgent{background:var(--crit-bg)}
 .vcard.urgent .chip.s-critical{background:var(--crit);color:var(--on-primary)}
 .vcard.pulse{animation:vpulse 1.4s ease-out 1 both}
 @keyframes vpulse{0%{box-shadow:0 0 0 0 var(--crit)}60%{box-shadow:0 0 0 12px transparent}100%{box-shadow:var(--elev-1)}}

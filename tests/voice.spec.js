@@ -38,6 +38,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("V2 the pulse is gone after about 1.4 s and never comes back", !/pulse/.test(later.cls) && !/pulse/.test(later2.cls) && later.name === "none" && later2.name === "none", JSON.stringify([later, later2]));
   const badge = await Fm().evaluate(() => { const ch = document.querySelector("#main .vcard.urgent .chip"); return { t: ch.textContent, anim: getComputedStyle(ch).animationName }; });
   ok("V2 the urgent badge is steady text (no animation)", badge.anim === "none" && /Urgent/.test(badge.t), JSON.stringify(badge));
+  const edges = await Fm().evaluate(() => [...document.querySelectorAll("#main .vcard")].map(c => { const s = getComputedStyle(c); return s.borderLeftWidth + "/" + s.borderRightWidth; }));
+  ok("V2 alert cards have no coloured side border", edges.length > 0 && edges.every(e => e === "0px/0px"), JSON.stringify(edges));
   await Fm().evaluate(() => { FS21.set({ lang: "bn" }); }); await settle();
   const bnBadge = await Fm().evaluate(() => document.querySelector("#main .vcard.urgent .chip").textContent);
   ok("V2 Bangla badge says জরুরি", bnBadge === "জরুরি", bnBadge);
