@@ -72,7 +72,7 @@
       '<rect width="240" height="180" fill="url(#a)"/><rect y="132" width="240" height="48" fill="#a9b98a"/><ellipse cx="120" cy="98" rx="98" ry="48" fill="#6fa3b4"/><ellipse cx="120" cy="98" rx="98" ry="48" fill="none" stroke="#456142" stroke-width="3"/>' +
       '<path d="M60 92q24-8 48 0t48 0" stroke="#fff" stroke-opacity=".55" stroke-width="2" fill="none"/>' +
       '<g transform="translate(' + cx + ' ' + cy + ')"><ellipse cx="0" cy="6" rx="11" ry="4" fill="#2b3a2a" fill-opacity=".35"/><rect x="-8" y="-6" width="16" height="12" rx="3" fill="#456142"/><rect x="-1" y="-20" width="2" height="14" fill="#2b3a2a"/><circle cx="0" cy="-22" r="3" fill="#E5E8CE" stroke="#2b3a2a"/></g>' +
-      '<rect x="8" y="8" width="128" height="22" rx="6" fill="#fff" fill-opacity=".85"/><text x="16" y="23" font-family="sans-serif" font-size="12" fill="#26302a">' + esc(sideLabel(side) || "Pond") + " side · demo photo</text></svg>";
+      '<rect x="8" y="8" width="128" height="22" rx="6" fill="#fff" fill-opacity=".85"/><text x="16" y="23" font-family="sans-serif" font-size="12" fill="#26302a">' + esc(sideLabel(side) || "Pond") + " side · sample photo</text></svg>";
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
   }
   function photoSrc(n) { return n.photo || mem[n.id] || demoPhoto(n.side, n.name); }
@@ -122,7 +122,7 @@
       if (!la || !lo || isNaN(+la) || isNaN(+lo)) e.lat = "Enter both latitude and longitude, or leave both empty.";
       else if (!inBD(+la, +lo)) e.lat = "These coordinates are outside Bangladesh. Latitude 20.5 to 26.7, longitude 88.0 to 92.8.";
     }
-    if (!o.photo) e.photo = "Add a photo of the device, or use a demo photo, so it is easy to find in the field.";
+    if (!o.photo) e.photo = "Add a photo of the device, or use a sample photo, so it is easy to find in the field.";
     return e;
   }
   function none(e) { return Object.keys(e).length === 0; }

@@ -12,7 +12,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* S1: sign-in gate is shown first and blocks the app */
   await pg.goto(BASE + "admin/index.html"); await pg.waitForSelector("#gate:not([hidden])");
-  ok("S1 sign-in gate shown with demo label", /Demo sign-in/.test(await pg.textContent("#gate")));
+  ok("S1 sign-in gate shown", /Continue with Google/.test(await pg.textContent("#gate")));
   ok("S1 app behind the gate is inert", await pg.evaluate(() => document.getElementById("app").inert === true));
   await pg.click("#gateGo"); await pg.click("#gateAcct"); await settle();
   ok("S1 gate closes after the demo account is chosen", await pg.evaluate(() => document.getElementById("gate").hidden === true && !document.getElementById("app").inert));
