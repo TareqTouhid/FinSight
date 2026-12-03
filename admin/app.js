@@ -39,6 +39,7 @@ function evalPond(p){var n=p.nodes[0],st=Core.status(p,minutes);n.seen=st.seen;n
 var SEEDED={"PD-103":1,"PD-142":1};
 function incState(p){var touched=SEEDED[p.id]||Core.log().some(function(e){return e.pid===p.id})||Core.mixLog().some(function(e){return e.pid===p.id});
  p.incs=(p.state==="normal"&&!touched)?[]:Core.openIncs(p.id);
+ Core.deliver(p.incs);
  /* admin review and farmer "seen" are separate records on each incident; resolution is the incident ending */
  var need=p.incs.filter(Core.incNeedsReview);p.needAck=need;p.ack=p.incs.length>0&&!need.length;
  p.recovering=p.incs.some(function(i){return i.kind==="water"&&i.recovering});
@@ -364,7 +365,7 @@ function recChip(i){return i.recovering?'<span class="chip s-recovering">'+ic("c
 function recResp(r){var i=r.i,p=r.p,rev=Core.incRevOf(i),far=Core.incAckOf(i),w=i.kind==="water"||i.dev==="tamper"||i.dev==="gps";
  if(i.recovering)return "Recovering: confirming readings";
  var a=rev?"Reviewed by admin":(recLevel(i)==="watch"?"No action yet":i.dev==="offline"?"Check power and signal; technician: "+D.TECH[p.district]:(i.dev==="battery"||i.dev==="sensorcheck")?"Technician: "+D.TECH[p.district]:"Needs review");
- return a+(w?(far?" · farmer has seen it":" · farmer has not seen it yet"):"")}
+ return a+(w?(far?" · farmer has seen it":pendingDelivery(i)?" · pending delivery to the farmer's phone":" · farmer has not seen it yet"):"")}
 function alertRow(r){var p=r.p,i=r.i;
  return '<tr data-arow="'+p.id+'" data-ainc="'+i.id+'" tabindex="0"><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+esc(p.upazila+", "+p.district)+'</div></td>'+
  '<td class="c-al">'+esc(recIssue(r))+'<div class="psub">'+i.id+'</div></td><td>'+recChip(i)+'</td><td>'+esc(recResp(r))+'</td>'+
@@ -592,6 +593,32 @@ function todoCard(p){if(p.state==="normal")return "";var a=alertType(p),ex=alert
   (nt?'<p class="todo-a">Admin note, '+esc(nt.when)+'<span lang="bn">'+esc(nt.text)+'</span></p>':"")+
   '<p class="small todo-st">'+esc(alertStatus(p))+'</p><div class="acts"><button class="btn sm" data-msg="'+p.id+'" aria-label="Message owner of '+p.id+'">Message owner</button></div>'+
   '<p class="small muted todo-n">'+esc(alertCtx(p))+'. Wording is a draft pending review by BFRI / fisheries officers. Information only; nothing is changed automatically.</p></div>'}
+/* ---------- incident follow-up (V2 preview): Sent, Delivered, Voice clip played, Acknowledged, Reviewed and Resolved are separate records.
+   Calling the farmer is simulated: the admin logs the outcome, nothing is dialled. A call never acknowledges or resolves an incident. ---------- */
+var FU={open:null};
+var RESPEN={handling:"I'm handling it",caretaker:"Call the caretaker",sensor:"Sensor looks wrong",admin:"Seen by admin"};
+function fuWhen(t){var d=Math.floor(t/1440)-Math.floor(Core.now()/1440);return (d===0?"today ":d===-1?"yesterday ":"")+hh(t)}
+function followable(i){return (i.kind==="water"&&!i.recovering&&recLevel(i)!=="watch")||(i.kind==="device"&&i.dev==="offline"&&i.role==="hub")}
+function pendingDelivery(i){return Core.onPhone(i.pid)&&!Core.recvOf(i.id)}
+function playedSeen(i){var h=Core.heardOf(i.id);return h&&h.synced?h:null}
+function fuStep(k,state,label,txt){return '<li class="fu-s"><span class="fu-k">'+k+'</span><span class="fu-v"><span class="chip '+(state==="ok"?"s-normal":"s-offline")+'">'+esc(label)+'</span> '+esc(txt)+'</span></li>'}
+function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSeen(i),far=Core.incAckOf(i),rev=Core.incRevOf(i),calls=Core.callsOf(i.id),urg=i.kind==="device"||recLevel(i)==="critical",st="";
+ st+=fuStep("Sent","ok","Sent",fuWhen(i.start)+" · in-app alert, SMS and voice clip (simulated, nothing real is sent)");
+ st+=ph?(rc?fuStep("Delivered","ok","Delivered","reached the farmer's phone "+fuWhen(rc.at)):fuStep("Delivered","no",Core.offline()?"Pending delivery":"Delivering","the farmer's phone has no signal, so the alert has not arrived"))
+  :fuStep("Delivered","no","Not tracked","delivery is only simulated for the two ponds on the demo phone");
+ st+=urg?(ph?(h?fuStep("Voice clip","ok","Played","played on the phone "+h.n+(h.n===1?" time":" times")+", last "+fuWhen(h.at)+". Playing is not an acknowledgement"):fuStep("Voice clip","no","Not played yet","no play reported by the phone")):fuStep("Voice clip","no","Not tracked","")):fuStep("Voice clip","no","Tone only","warning alerts use a soft tone and no spoken clip");
+ st+=far?fuStep("Acknowledged","ok","Acknowledged","farmer responded: "+(RESPEN[far.k]||far.k)+" · "+fuWhen(far.at)):fuStep("Acknowledged","no","Not acknowledged","the farmer has not responded yet");
+ st+=rev?fuStep("Admin review","ok","Reviewed",fuWhen(rev.at)):fuStep("Admin review","no","Not reviewed","");
+ st+=fuStep("Resolved","no",i.recovering?"Recovering":"Open",i.recovering?"confirming readings":"not resolved yet");
+ var open=FU.open===i.id,log=calls.length?'<ul class="fu-log" aria-label="Call log">'+calls.slice().reverse().map(function(c){return '<li><b>'+(c.out==="reached"?"Reached":"No answer")+'</b> · '+fuWhen(c.at)+' · simulated call</li>'}).join("")+'</ul>':'<p class="small muted fu-nolog">No calls logged.</p>';
+ return '<div class="fu" data-fu="'+esc(i.id)+'"><div class="fu-h"><b>'+esc(recIssue({i:i,p:p}))+'</b><span class="psub">'+esc(i.id)+'</span></div>'+
+  (!far&&!pendingDelivery(i)?'<p class="small fu-hint">The farmer has not acknowledged this yet. Call the farmer, or send a message.</p>':"")+
+  '<ul class="fu-steps">'+st+'</ul>'+
+  '<div class="acts"><button class="btn sm" type="button" data-fucall="'+esc(i.id)+'" aria-expanded="'+open+'" aria-controls="fup-'+esc(i.id)+'" aria-label="Call farmer about '+esc(i.id)+'">Call farmer</button></div>'+
+  (open?'<div class="fu-panel" id="fup-'+esc(i.id)+'" role="group" aria-label="Simulated call"><p class="small"><b>Simulated call</b> to '+esc(p.farmer)+' ('+esc(p.phone)+'). No real call is placed. Log what happened:</p><div class="acts"><button class="btn sm" type="button" data-fuout="reached" data-finc="'+esc(i.id)+'" data-fpid="'+p.id+'">Reached</button><button class="btn sm" type="button" data-fuout="noanswer" data-finc="'+esc(i.id)+'" data-fpid="'+p.id+'">No answer</button><button class="btn sm" type="button" data-fucall="'+esc(i.id)+'">Cancel</button></div></div>':"")+
+  log+'</div>'}
+function followCard(p){var l=(p.incs||[]).filter(followable).sort(function(a,b){return (b.kind==="water")-(a.kind==="water")||b.start-a.start});if(!l.length)return "";
+ return '<div class="card fu-card"><h3>Incident follow-up</h3><p class="small muted">Each step is recorded separately. A voice clip played or a call logged never marks an incident acknowledged or resolved.</p>'+l.map(function(i){return fuBlock(p,i)}).join("")+'</div>'}
 function detailBody(p){
  var r=p.r,off=p.offline,par=PAR[F.param]||PAR.do;
  function m(key,l,v,u,flag,cls,rng){return '<button class="metric" data-param="'+key+'" aria-pressed="'+(F.param===key)+'"><span class="ml">'+l+'</span><span class="mr"><b class="mv">'+(off?"—":v)+'</b>'+(u?'<span class="mu">'+u+'</span>':"")+'</span><span class="mf'+(!off&&flag?" "+(cls||""):"")+'">'+(!off&&flag?flag:"")+'</span><span class="mg">'+(rng||"")+'</span><span class="sr">'+(off?", no current reading":"")+' ('+PAR[key].full+', show trend)</span></button>'}
@@ -606,7 +633,7 @@ function detailBody(p){
   rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
  
  var note='<div class="card note"><div class="nic">'+ic("pulse","s24")+'</div><div class="nt"><h3>Monitoring note</h3><p>'+esc(shortNote(p))+'</p></div><button class="nbtn" data-more aria-expanded="'+F.more+'">'+(F.more?"Hide details":"View details")+'</button></div>';
- var h=mets+chartCard+todoCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
+ var h=mets+chartCard+todoCard(p)+followCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
  var ac=actions(p),crit=(p.state==="critical"||p.state==="warning");
  if(ac.length&&(p.state==='critical'||F.more))h+='<div class="card"><h3>Safe first actions</h3><ul style="margin:0;padding-left:var(--sp-5)">'+ac.map(function(a){return "<li>"+a+"</li>"}).join("")+'</ul><div class="muted small" style="margin-top:var(--sp-2)">No chemical dosing advice until approved by an expert.</div>'+(crit?'<div style="margin-top:var(--sp-3);display:flex;gap:var(--sp-2);flex-wrap:wrap"><button class="btn sm" data-ack="'+p.id+'"'+(p.ack?" disabled":"")+'>I\'m handling it</button><button class="btn sm" data-toast="Calling caretaker '+esc(p.caretaker)+' (demo)">Call caretaker</button><button class="btn sm" data-toast="Marked: sensor looks wrong (demo)">Sensor looks wrong</button></div>':"")+'</div>';
  if(F.more){
@@ -637,7 +664,7 @@ function showDrawer(id){var d=$("#drawer"),was=drawerId;drawerId=id;F.sel=id;ren
  var x=$(".x",d);(x||d).focus({preventScroll:true})}
 function hideDrawer(){var id=drawerId;if(!id)return;drawerId=null;F.sel=null;var d=$("#drawer");d.classList.remove("on");d.setAttribute("aria-hidden","true");$("#scrim").classList.remove("on");lockPage(false);restoreFocus(id)}
 function closeDrawer(){if(!drawerId)return;if(pushed&&history.length>1)history.back();else location.hash="#/"+under}
-function dkey(a){if(a.id)return "#"+a.id;if(a.classList.contains("x"))return ".x";var as=["data-param","data-more","data-ack","data-toast","data-rng","data-tbl"];
+function dkey(a){if(a.id)return "#"+a.id;if(a.classList.contains("x"))return ".x";var as=["data-param","data-more","data-ack","data-toast","data-rng","data-tbl","data-fucall","data-fuout"];
  for(var i=0;i<as.length;i++){var v=a.getAttribute(as[i]);if(v!=null)return a.tagName.toLowerCase()+"["+as[i]+'="'+(window.CSS&&CSS.escape?CSS.escape(v):v)+'"]'}return null}
 function renderDrawer(){var p=P.filter(function(x){return x.id===drawerId})[0];if(!p)return;var d=$("#drawer"),sc=d.scrollTop,a=document.activeElement,key=a&&d.contains(a)?dkey(a):null;
  d.innerHTML=drawerInner(p);
@@ -742,6 +769,8 @@ document.addEventListener("click",function(e){var t=e.target,el;
  if((el=t.closest("[data-hpage]"))){HP.page=+el.dataset.hpage;render(true);return}
  if((el=t.closest("[data-dpage]"))){DF.page=+el.dataset.dpage;render(true);return}
  if((el=t.closest("[data-ack]"))){var p=P.filter(function(x){return x.id===el.dataset.ack})[0];reviewPond(p);evalPond(p);toast(p.id+" reviewed");render(true);if(drawerId)renderDrawer();return}
+ if((el=t.closest("[data-fucall]"))){FU.open=FU.open===el.dataset.fucall?null:el.dataset.fucall;if(drawerId)renderDrawer();return}
+ if((el=t.closest("[data-fuout]"))){Core.logCall(el.dataset.finc,el.dataset.fpid,el.dataset.fuout);FU.open=null;toast("Call logged: "+(el.dataset.fuout==="reached"?"Reached":"No answer")+" (simulated, no call was placed). The farmer's own response is shown separately and is unchanged.");render(true);if(drawerId)renderDrawer();return}
  if((el=t.closest("[data-toast]"))){toast(el.dataset.toast);return}
  if((el=t.closest("[data-param]"))){F.param=el.dataset.param;render(true);if(drawerId)renderDrawer();return}
  if(t.closest("[data-clock]")){Core.jumpTo(nowM()<8*60?14*60:5*60+10);return}

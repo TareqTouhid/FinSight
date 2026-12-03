@@ -143,7 +143,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .skip{position:absolute;left:-999px;top:var(--sp-2);z-index:99;background:var(--card);color:var(--text);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-btn)}
 .skip:focus{left:var(--sp-2)}
 svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-svg.i.s14{width:.875rem;height:.875rem;stroke-width:1.8}svg.i.s16{width:1rem;height:1rem;stroke-width:1.7}svg.i.s24{width:1.5rem;height:1.5rem}svg.i.s28{width:1.75rem;height:1.75rem}
+svg.i.s14{width:.875rem;height:.875rem;stroke-width:1.8}svg.i.s16{width:1rem;height:1rem;stroke-width:1.7}svg.i.s20{width:1.25rem;height:1.25rem}svg.i.s24{width:1.5rem;height:1.5rem}svg.i.s28{width:1.75rem;height:1.75rem}
 .cap{font-size:var(--fs-12);line-height:var(--lh-12);color:var(--text-2)}
 .muted{color:var(--text-2)}
 .sm{font-size:var(--fs-14);line-height:var(--lh-14)}
@@ -534,6 +534,35 @@ svg[data-im].im-loaded>*{visibility:hidden}
 .lohi b small{font-size:var(--fs-14);font-weight:400;color:var(--text-2);margin-left:var(--sp-1)}
 .dm-foot{display:flex;justify-content:space-between;gap:var(--sp-2);flex-wrap:wrap}
 .dm-foot .cap{display:inline-flex;align-items:center;gap:var(--sp-1)}
+/* ---------- voice alerts: steady badge, ONE short arrival pulse (never repeating), large replay ---------- */
+.vsec{display:grid;gap:var(--card-gap)}
+.vlist{list-style:none;margin:0;padding:0;display:grid;gap:var(--card-gap)}
+.vcard{background:var(--card);border-radius:var(--r-card);box-shadow:var(--elev-1);padding:var(--card-pad);display:grid;gap:var(--sp-3);border-inline-start:6px solid var(--warn);min-width:0}
+.vcard.urgent{border-inline-start-color:var(--crit);background:var(--crit-bg)}
+.vcard.care{border-inline-start-color:var(--warn)}
+.vcard.urgent .chip.s-critical{background:var(--crit);color:var(--on-primary)}
+.vcard.pulse{animation:vpulse 1.4s ease-out 1 both}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 var(--crit)}60%{box-shadow:0 0 0 12px transparent}100%{box-shadow:var(--elev-1)}}
+.vcard.care.pulse{animation-name:vpulse-soft}
+@keyframes vpulse-soft{0%{box-shadow:0 0 0 0 var(--warn)}60%{box-shadow:0 0 0 8px transparent}100%{box-shadow:var(--elev-1)}}
+.vmain{all:unset;box-sizing:border-box;display:grid;gap:var(--sp-2);cursor:pointer;min-width:0;border-radius:var(--r-met);color:var(--text)}
+.vmain:focus-visible,.vcard .btn:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
+.vtop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.vmain strong{font-size:var(--fs-20);line-height:var(--lh-20)}
+.vsay{font-size:var(--fs-16);line-height:var(--lh-16)}
+.vgloss{font-size:var(--fs-14);line-height:var(--lh-14);color:var(--text-2)}
+.vhint{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-14);font-weight:600;color:var(--primary)}
+.vcard.urgent .vhint{color:var(--crit-fg)}
+.vacts{display:grid;grid-template-columns:1fr auto;gap:var(--sp-2)}
+.vacts .vbig{min-height:3.5rem;font-size:var(--fs-16);line-height:var(--lh-16);font-weight:600}
+.vacts .vphone{min-height:3.5rem;min-width:3.5rem;flex-direction:column;gap:2px;font-size:var(--fs-12);line-height:var(--lh-12)}
+.vacts .vseen{grid-column:1/-1}
+.vcard .btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.vstat{display:grid;gap:2px}
+
+.netbar{display:flex;gap:var(--sp-2);align-items:flex-start;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-met);background:var(--off-bg);color:var(--off-fg);border:var(--bw) dashed var(--off);font-size:var(--fs-14);line-height:var(--lh-14);margin-bottom:var(--sp-3)}
+.netbar b{display:block}
+.pend{font-size:var(--fs-14);line-height:var(--lh-14);color:var(--text-2)}
 </style>
 </head>
 
@@ -618,7 +647,7 @@ function mixes(p){var seen={},o=[];SIM.stockOf(p).forEach(function(x){if(!seen[x
 function speciesCount(p){return mixes(p).length}
 function fv(k,v){return v==null?"—":N(k==="ec"?Math.round(v):(+v).toFixed(1))}
 var EVAL={};
-function evalAll(){EVAL={};P.forEach(function(p){Core.status(p);EVAL[p.id]=SIM.evalPond(p)});Core.flush()}
+function evalAll(){EVAL={};P.forEach(function(p){Core.status(p);EVAL[p.id]=SIM.evalPond(p)});Core.flush();phoneSync()}
 function rank(e){return WRANK[e.state]*4+(e.devs.length?0:3)}
 function sortedEvals(){return P.map(function(p){return EVAL[p.id]}).sort(function(a,b){return rank(a)-rank(b)||(a.p.id<b.p.id?-1:1)})}
 /* ---------- per-unit helpers (hub plus satellites are evaluated separately) ---------- */
@@ -750,7 +779,84 @@ function pondCard(e){var p=e.p;
 function openCount(){var n=0;P.forEach(function(p){n+=EVAL[p.id].open.length});return n}
 function unread(){var MS=msgList().filter(function(m){return !readMsgs[m.id]&&Core.readAt(m.id)==null});return MS.length}
 function viewHome(){var list=sortedEvals();
- return '<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
+ return netbar()+voiceSection()+'<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
+/* ---------- voice alerts (V2 preview) ----------
+   Urgent = critical water alert or a monitoring device that stopped reporting. Take note = warning-level water alert (soft tone, no clip).
+   The spoken clips are SYNTHETIC draft recordings (eSpeak NG, Bangla) in /farmer/audio and need replacing by a native recording after wording review.
+   Playing a clip is recorded as "played" only. It never marks an alert seen, acknowledged or resolved. */
+var AUD={blobs:{},loading:{},id:null,last:null,ctx:null,unlocked:false,timer:null,el:null,lastTone:null},ARR={},booted=false;
+function bn_(x){return String(x).replace(/[0-9]/g,function(d){return "০১২৩৪৫৬৭৮৯".charAt(+d)})}
+function vclass(inc){if(inc.kind==="water"){if(inc.recovering)return null;var lv=inc.active?inc.lvNow:inc.peak;return lv===3?"urgent":lv===2?"care":null}
+ return inc.dev==="offline"&&inc.role==="hub"?"urgent":null}
+function vkind(inc){return inc.kind==="device"?"offline":inc.key==="do"?"oxygen":"water"}
+function vnum(inc){return inc.pid.replace("PD-","")}
+function clipFile(inc){var k=vkind(inc),n=vnum(inc);return (k==="offline"||k==="oxygen")&&(n==="103"||n==="142")?"audio/"+k+"-"+n+".mp3":null}
+function clipBn(inc){var n=bn_(vnum(inc)),k=vkind(inc);
+ return k==="offline"?n+" নম্বর পুকুরের যন্ত্র থেকে নতুন তথ্য আসছে না। সাহায্য পেতে ফোনের চিহ্নে চাপ দিন।":
+  k==="oxygen"?n+" নম্বর পুকুরে অক্সিজেন খুব কম। এখনই পুকুরে গিয়ে দেখুন।":
+  n+" নম্বর পুকুরের পানির মাপ খুব খারাপ। এখনই পুকুরে গিয়ে দেখুন।"}
+function clipEn(inc){var n=vnum(inc),k=vkind(inc);
+ return k==="offline"?"No new data is coming from the monitoring device at pond "+n+". To get help, press the phone sign.":
+  k==="oxygen"?"Oxygen is very low at pond "+n+". Go to the pond and look now.":
+  "Water readings at pond "+n+" are very bad. Go to the pond and look now."}
+/* the phone: what has reached it. While online every alert on this phone is delivered; while offline new alerts stay pending (admin shows "Pending delivery") */
+function phoneSync(){var all=[];P.forEach(function(p){all=all.concat(EVAL[p.id].open)});Core.deliver(all);
+ P.forEach(function(p){var e=EVAL[p.id];e.pending=[];if(!Core.offline())return;
+  var miss=e.open.filter(function(i){return Core.onPhone(i.pid)&&!Core.recvOf(i.id)});e.pending=miss;if(!miss.length)return;
+  e.open=e.open.filter(function(i){return miss.indexOf(i)<0});
+  var keys={};e.open.forEach(function(i){if(i.kind==="water")keys[i.key]=1});
+  e.issues=e.issues.filter(function(it){return keys[it.key]});e.state=e.issues.length?e.issues[0].lv:"normal";
+  if(miss.some(function(i){return i.kind==="device"&&i.dev==="offline"&&i.role==="hub"}))e.devs=e.devs.filter(function(d){return d!=="offline"});e.dev=e.devs.length?e.devs[0]:"ok";
+  e.recovering=e.recovering.filter(function(i){return miss.indexOf(i)<0})})}
+function voiceList(flt){var o=[];P.forEach(function(p){if(flt&&p.id!==flt)return;var e=EVAL[p.id];e.open.forEach(function(i){var c=vclass(i);if(c)o.push({i:i,e:e,c:c})})});
+ return o.sort(function(a,b){return (a.c==="urgent"?0:1)-(b.c==="urgent"?0:1)||b.i.start-a.i.start})}
+function arrival(list){list.forEach(function(x){if(ARR[x.i.id]===undefined){ARR[x.i.id]=booted?Date.now():0;if(booted&&AUD.unlocked)tone(x.c)}})}
+function pulseAttr(id){var t=ARR[id],age=t?Date.now()-t:1e9;return age<1400?' pulse" style="animation-delay:-'+(age/1000).toFixed(2)+'s':''}
+/* two distinct tones. Browsers only allow sound after the person has tapped the page once. */
+function tone(c){var C=window.AudioContext||window.webkitAudioContext;if(!C)return 0;
+ try{if(!AUD.ctx)AUD.ctx=new C();var x=AUD.ctx;if(x.state==="suspended")x.resume();
+  var u=c==="urgent",seq=u?[[880,0],[622,.24],[880,.48]]:[[523,0]],dur=u?.2:.7,vol=u?.16:.1,t0=x.currentTime+.02;
+  seq.forEach(function(s){var o=x.createOscillator(),g=x.createGain();o.type=u?"square":"sine";o.frequency.value=s[0];g.gain.setValueAtTime(0,t0+s[1]);
+   g.gain.linearRampToValueAtTime(vol,t0+s[1]+(u?.01:.15));g.gain.linearRampToValueAtTime(0,t0+s[1]+dur);o.connect(g);g.connect(x.destination);o.start(t0+s[1]);o.stop(t0+s[1]+dur+.02)});
+  AUD.lastTone=c;return u?.85:.75}catch(e){return 0}}
+function unlockAudio(){AUD.unlocked=true}
+document.addEventListener("pointerdown",unlockAudio,true);document.addEventListener("keydown",unlockAudio,true);
+/* the clip is bundled with the app: it is loaded into memory while the phone is online and then plays without any connection */
+function preloadClips(){if(Core.offline())return;
+ P.forEach(function(p){EVAL[p.id].open.forEach(function(i){var f=vclass(i)==="urgent"&&clipFile(i);if(!f||AUD.blobs[f]||AUD.loading[f])return;AUD.loading[f]=1;
+  fetch(f).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b)AUD.blobs[f]=URL.createObjectURL(b)}).catch(function(){}).then(function(){AUD.loading[f]=0})})})}
+function stopVoice(){clearTimeout(AUD.timer);if(AUD.el){try{AUD.el.pause()}catch(e){}AUD.el=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.id=null}
+function playedNow(inc){Core.markHeard(inc.id,inc.pid);render()}
+function speak(inc){var ok=false;try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(clipBn(inc));u.lang="bn-BD";
+  var vs=speechSynthesis.getVoices().filter(function(v){return /^bn/i.test(v.lang)});if(vs.length)u.voice=vs[0];
+  u.onstart=function(){playedNow(inc)};u.onend=u.onerror=function(){if(AUD.id===inc.id){AUD.id=null;render()}};AUD.last={id:inc.id,via:"speech"};speechSynthesis.speak(u);ok=true}}catch(e){}
+ if(!ok){AUD.id=null;toast(L("এই ফোনে বাংলা কণ্ঠ নেই। কার্ডের লেখাটি পড়ুন।","This phone has no Bangla voice. Read the text on the card."))}}
+function startClip(inc){var f=clipFile(inc),src=f&&(AUD.blobs[f]||(Core.offline()?null:f));
+ if(!src){speak(inc);return}
+ var a=new Audio(src);AUD.el=a;AUD.last={id:inc.id,via:AUD.blobs[f]===src?"bundled":"file"};
+ a.onended=function(){if(AUD.el===a){AUD.el=null;AUD.id=null;render()}};
+ var pr=a.play();if(pr&&pr.then)pr.then(function(){playedNow(inc)}).catch(function(){AUD.el=null;speak(inc)});else playedNow(inc)}
+function playVoice(id){var x=voiceList().filter(function(v){return v.i.id===id})[0];if(!x)return false;
+ unlockAudio();stopVoice();var d=tone(x.c);
+ if(x.c!=="urgent"){AUD.last={id:id,via:"tone"};return true}
+ AUD.id=id;AUD.timer=setTimeout(function(){startClip(x.i)},d*1000);render();return true}
+function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+'</b>'+esc(L("এই ফোনে আগে আসা বার্তা ও ভয়েস ক্লিপ কাজ করছে। নতুন সতর্কবার্তা ও পুকুরের অবস্থা পুরোনো হতে পারে।","Alerts already on this phone and their voice clips still work. New alerts will not arrive, and pond status may be out of date."))+'</div></div>':''}
+function vcard(x){var i=x.i,e=x.e,p=e.p,urg=x.c==="urgent",a=ackOf(i),h=Core.heardOf(i.id),off=Core.offline(),pl=AUD.id===i.id,
+ hl=pondName(p)+": "+incName(i),id=i.id,clip=urg;
+ var say=urg?'<span class="vsay" lang="bn">'+esc(clipBn(i))+'</span>'+(lang==="en"?'<span class="vgloss">'+esc(clipEn(i))+'</span>':''):'<span class="vsay">'+esc(todo(incAct(i),e))+'</span>';
+ var hint=urg?(pl?L("বাজছে…","Playing…"):L("শুনতে চাপ দিন","Tap to hear")):L("সতর্কসংকেত শুনতে চাপ দিন","Tap to hear the alert tone");
+ var played=h?L("ভয়েস ক্লিপ শোনা হয়েছে "+N(h.n)+" বার","Voice clip played "+h.n+" time"+(h.n===1?"":"s"))+(h.synced===false?L(" · সংকেত ফিরলে অফিস জানবে"," · the office will know when you have signal"):""):(urg?L("ভয়েস ক্লিপ এখনও শোনা হয়নি","Voice clip not played yet"):"");
+ var seen=a?(a.by==="admin"?L("অ্যাডমিন দেখেছেন · ","Seen by admin · "):L("আপনি সাড়া দিয়েছেন: ","You responded: ")+respName(a.k)+" · ")+when(a.at):L("এখনও দেখা হয়নি","Not seen yet");
+ return '<li><div class="vcard '+x.c+pulseAttr(id)+'" role="group" aria-labelledby="vh-'+esc(id)+'">'+
+  '<button class="vmain" type="button" data-vplay="'+esc(id)+'" data-fk="vmain-'+esc(id)+'" aria-describedby="vs-'+esc(id)+'"><span class="vtop">'+(urg?chip("critical",L("জরুরি","Urgent")):'<span class="chip s-warning">'+esc(L("খেয়াল করুন","Take note"))+'</span>')+'<span class="cap">'+esc(when(i.start))+' · '+esc(p.id)+'</span></span>'+
+  '<strong id="vh-'+esc(id)+'">'+esc(hl)+'</strong>'+say+'<span class="vhint">'+ic("volume","s20")+esc(hint)+'</span></button>'+
+  '<div class="vacts">'+
+   '<button class="btn pri vbig" type="button" data-vplay="'+esc(id)+'" data-fk="vreplay-'+esc(id)+'">'+ic(h?"replay":"play","s24")+esc(urg?(h?L("আবার শুনুন","Play again"):L("শুনুন","Play")):L("সুর শুনুন","Hear the tone"))+'</button>'+
+   '<button class="btn vphone" type="button" data-vhelp="'+esc(id)+'" data-fk="vhelp-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+' aria-label="'+esc(L("সাহায্য চাই (প্রিভিউ: কোনো কল হবে না)","Ask for help (preview, no call is placed)"))+'">'+ic("phone","s24")+'<span>'+esc(L("সাহায্য","Help"))+'</span></button>'+
+   (a?'':'<button class="btn vseen" type="button" data-ack-inc="'+esc(id)+'" data-resp="handling" data-fk="vseen-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+'>'+ic("check","s16")+esc(L("দেখেছি, যাচ্ছি","I have seen this"))+'</button>')+
+  '</div><div class="vstat" id="vs-'+esc(id)+'"><span class="cap">'+esc(seen)+'</span>'+(played?'<span class="cap">'+esc(played)+'</span>':'')+(off?'<span class="cap">'+esc(L("সংকেত নেই: সাড়া দেওয়া ও ফোন এখন চলবে না। শোনা চলবে।","No signal: responding and calling are off. Listening still works."))+'</span>':'')+'</div></div></li>'}
+function voiceSection(flt){var list=voiceList(flt);if(!list.length)return '';
+ return '<section class="vsec" aria-labelledby="vsh"><h2 class="sr" id="vsh">'+esc(L("জরুরি ভয়েস সতর্কবার্তা","Voice alerts"))+'</h2><ul class="vlist">'+list.map(vcard).join("")+'</ul></section>'}
 /* ---------- series, charts ---------- */
 var RANGES={"24h":{h:24,bucket:15,en:"Last 24 hours",bn:"গত ২৪ ঘণ্টা",sb:"২৪ ঘ",se:"24 h"},"7d":{h:168,bucket:60,en:"Last 7 days",bn:"গত ৭ দিন",sb:"৭ দি",se:"7 d"},"30d":{h:720,bucket:240,en:"Last 30 days",bn:"গত ৩০ দিন",sb:"৩০ দি",se:"30 d"}};
 Object.keys(RANGES).forEach(function(k){RANGES[k].k=k});
@@ -1053,7 +1159,7 @@ function incDesc(inc,e){if(inc.kind==="water"){if(inc.recovering)return incDetai
   return k==="ph:high"||k==="t:high"?L("সীমার উপরে","Above range"):L("সীমার নিচে","Below range")}
  return incDetail(inc,e)||""}
 function respBtns(inc,p){var a=ackOf(inc);return '<div class="acts" role="group" aria-label="'+esc(L("এই ঘটনায় আপনার সাড়া","Your response to this alert"))+'">'+
- [["handling",RESP.handling[lang],"check"],["caretaker",L("তত্ত্বাবধায়ককে ফোন (প্রিভিউ): ","Call caretaker (preview): ")+person(p.caretaker),"msg"],["sensor",RESP.sensor[lang],"wrench"]].map(function(x,i){return '<button class="btn start'+(i===0?' pri':'')+'" type="button" data-ack-inc="'+esc(inc.id)+'" data-resp="'+x[0]+'" aria-pressed="'+!!(a&&a.k===x[0])+'">'+ic(x[2])+esc(x[1])+'</button>'}).join("")+'</div>'}
+ [["handling",RESP.handling[lang],"check"],["caretaker",L("তত্ত্বাবধায়ককে ফোন (প্রিভিউ): ","Call caretaker (preview): ")+person(p.caretaker),"msg"],["sensor",RESP.sensor[lang],"wrench"]].map(function(x,i){return '<button class="btn start'+(i===0?' pri':'')+'" type="button" data-ack-inc="'+esc(inc.id)+'" data-resp="'+x[0]+'" aria-pressed="'+!!(a&&a.k===x[0])+'"'+(Core.offline()?' aria-disabled="true"':'')+'>'+ic(x[2])+esc(x[1])+'</button>'}).join("")+'</div>'}
 function alertRow(inc,e){var a=ackOf(inc),sev=incSev(inc),key="al-"+inc.id,act=todo(incAct(inc),e),det=incDetail(inc,e),esc2=escalatedSince(inc),desc=incDesc(inc,e),line=[stName(sev)].concat(desc?[desc]:[],[ackShort(inc)]).join(" · ");
  return '<li><details class="exp" data-d="'+key+'"'+(OPEN[key]?' open':'')+'><summary><span class="at2"><i class="dotf d-'+SEVDOT[sev]+'" aria-hidden="true"></i><b>'+esc(incName(inc))+'</b> · '+esc(line)+'</span>'+ic("chev","s16 chv")+'</summary><div class="list">'+
   (inc.recovering?'<p class="sm">'+esc(recoverText(inc))+'</p>':'<p class="do" lang="'+lang+'">'+esc(act)+'</p>')+
@@ -1176,9 +1282,9 @@ function restoreUI(k){if(!k)return;var sc=document.querySelector(".app-scroll");
  if(!el&&k.sum)el=document.querySelector('#main details[data-d="'+k.sum+'"] > summary');
  if(el&&el!==document.activeElement){el.focus({preventScroll:true});if(k.a&&el.setSelectionRange){try{el.setSelectionRange(k.a[0],k.a[1])}catch(x){}}}}
 function render(){
- evalAll();applyLang();applyTheme();var r=route(),h;
+ evalAll();applyLang();applyTheme();arrival(voiceList());preloadClips();var r=route(),h;
  if(r.name==="pond"&&!EVAL[r.a])r.name="home";
- if(r.name==="pond"){h=viewPond(r.a)}else if(r.name==="alerts")h=viewAlerts(EVAL[r.a]?r.a:null);else if(r.name==="data")h=viewData(EVAL[r.a]?r.a:sel);else if(r.name==="messages")h=viewMessages();else if(r.name==="settings")h=viewSettings();else if(r.name==="changelog")h=viewChangelog();else{h=viewHome();r.name="home"}
+ if(r.name==="pond"){h=viewPond(r.a)}else if(r.name==="alerts")h=netbar()+voiceSection(EVAL[r.a]?r.a:null)+viewAlerts(EVAL[r.a]?r.a:null);else if(r.name==="data")h=viewData(EVAL[r.a]?r.a:sel);else if(r.name==="messages")h=viewMessages();else if(r.name==="settings")h=viewSettings();else if(r.name==="changelog")h=viewChangelog();else{h=viewHome();r.name="home"}
  $("#hdr-slot").innerHTML=r.name==="home"?homeHeader():pageHeader(r);
  var keep=snapUI();
  $("#main").innerHTML=h;
@@ -1200,6 +1306,11 @@ document.addEventListener("click",function(ev){var t=ev.target.closest("button")
  if(t.dataset.lang){lang=t.dataset.lang;store.set("lang",lang);Core.setUI({lang:lang});render();return}
  if(t.dataset.themeSet){theme=t.dataset.themeSet;store.set("theme",theme);Core.setUI({theme:theme});render();return}
  if(t.dataset.clock){st.clock=+t.dataset.clock;resetSim();render();toast(L("প্রিভিউ নতুন করে শুরু হয়েছে।","Preview restarted."));return}
+ if(t.dataset.vplay){playVoice(t.dataset.vplay);return}
+ if(t.dataset.vhelp){var hi=null;P.forEach(function(p){EVAL[p.id].open.forEach(function(i){if(i.id===t.dataset.vhelp)hi=i})});if(!hi)return;
+  if(Core.offline()){toast(L("সংকেত নেই, তাই ফোন করা যাচ্ছে না।","No signal, so a call cannot be placed."));return}
+  ackOne(hi.id,"caretaker");render();toast(L("প্রিভিউ: কোনো কল করা হয়নি। আসল অ্যাপে এখানে অফিসে ফোন যাবে। আপনার সাড়া সংরক্ষিত।","Preview: no call was placed. In the real app this would ring the office. Your response is saved."));return}
+ if(t.dataset.ackInc&&Core.offline()){toast(L("সংকেত নেই। সংকেত ফিরলে সাড়া দিন।","No signal. Respond when the signal is back."));return}
  if(t.dataset.ackInc){var inc0=ackOne(t.dataset.ackInc,t.dataset.resp||"handling");if(inc0){var p0=EVAL[inc0.pid].p,y=document.querySelector('[data-d="al-'+inc0.id+'"]');render();toast(L("এই ঘটনায় সাড়া সংরক্ষিত (শুধু এই ফোনে)। ","Response saved for this alert only (on this phone). ")+simNote(t.dataset.resp||"handling",p0))}return}
  if(t.dataset.ackAll){var n0=ackAll(t.dataset.ackAll,"handling");render();toast(L(N(n0)+" টি ঘটনায় সাড়া সংরক্ষিত (শুধু এই ফোনে)।",n0+" alert(s) marked as seen (on this phone only)."));return}
  if(t.hasAttribute("data-advance")){st.adv+=60;persistSim();render();toast(L("প্রিভিউ ১ ঘণ্টা এগিয়েছে; আগের মাপ বদলায়নি।","Preview moved forward 1 hour; earlier readings are unchanged."));return}
@@ -1225,8 +1336,9 @@ Core.subscribe(function(k){if(k==="quiet")return;
  if(k!=="tick")msgToast();
  render()});
 msgToast();Core.startTicker(1000);
-render();
-window.FS21=window.FS20=window.FS19={render:render,dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
+render();booted=true;
+try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
+window.FS21=window.FS20=window.FS19={render:render,voice:{list:voiceList,play:playVoice,stop:stopVoice,AUD:AUD,tone:tone,clipBn:clipBn,clipFile:clipFile},dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
  get state(){return {lang:lang,theme:theme,range:range,EVAL:EVAL,scen:scen}},policy:{CONFIRM_N:CONFIRM_N,CONFIRM_MIN:CONFIRM_MIN,NODE_FRESH:NODE_FRESH,TEMP_TOL:TEMP_TOL,EC_TOL:EC_TOL,GAP_MAX:GAP_MAX,JUMP_T:JUMP_T,JUMP_EC:JUMP_EC,FLAT_N:FLAT_N,STEADY_N:STEADY_N},
  set:function(o){if(o.lang)lang=o.lang;if(o.theme)theme=o.theme;if(o.range)range=o.range;if(o.trend)trendKey=o.trend;if(o.clock){st.clock=o.clock;resetSim()}render()}};
 })();

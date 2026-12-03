@@ -14,7 +14,17 @@ One static site that runs the FinSight admin dashboard and the FinSight farmer a
 ## Tests
 `python3 -m http.server 8765`, then with Playwright installed:
 - `NODE_PATH=$(npm root -g) node tests/sync.spec.js` (48 checks): both apps agree on status, incident IDs, acknowledgements, recovery, species pH limits, messages and persistence; shared tokens; no simulator wording or fake delivery claims; no overflow at 320, 390 and 1440 px.
-- `NODE_PATH=$(npm root -g) node tests/audit.spec.js` (42 checks, from the second-round audit): one snapshot for all 50 ponds, recovering incidents visible in admin, simultaneous incidents, individual review and acknowledgement, offline keeps last-known water status, every unit state, stable incident IDs after midnight, shared history (min, max, average, count), 24 h coverage, rendered chart colours and farmer range lines, shared icons and text-only badges, short farmer Settings with no recovery counts, focus / typed text / scroll kept across live updates, all 50 admin drawers, and per-recipient read states.
+- `NODE_PATH=$(npm root -g) node tests/audit.spec.js` (45 checks, from the second-round audit): one snapshot for all 50 ponds, recovering incidents visible in admin, simultaneous incidents, individual review and acknowledgement, offline keeps last-known water status, every unit state, stable incident IDs after midnight, shared history (min, max, average, count), 24 h coverage, rendered chart colours and farmer range lines, shared icons and text-only badges, short farmer Settings with no recovery counts, focus / typed text / scroll kept across live updates, all 50 admin drawers, and per-recipient read states.
+- `NODE_PATH=$(npm root -g) node tests/voice.spec.js` (52 checks): voice alerts, tones, pulse, replay, offline replay, delivery, call log and separate records.
+
+## Voice alerts, follow-up call and no-signal demo (V2)
+- **Farmer app.** Open alerts that need voice come first on Home and on the Alerts page. *Urgent* = a critical water alert or a monitoring device that stopped reporting (steady জরুরি badge, urgent tone, spoken clip). *Take note* = a warning (steady খেয়াল করুন badge, one soft chime, no clip). The card pulses once on arrival and never repeats; `prefers-reduced-motion` removes the pulse. Tapping the card or the large **Play** button plays the tone and then the clip. The phone button is a preview: it records the farmer's own "call the caretaker" response and places no call.
+- **Clips.** `farmer/audio/*.mp3` are **synthetic draft recordings** made with eSpeak NG (Bangla) by `tools/make_clips.py`; `manifest.json` holds the exact words. They exist for ponds PD-103 and PD-142 (device offline, and very low oxygen). Other cases fall back to the browser's own speech synthesis (`bn-BD`) when the phone has a Bangla voice, otherwise to the written transcript on the card. The wording and the voice need a native Bangla review and a real recording. The oxygen line only says to go and look; it gives no treatment advice and still needs fisheries review.
+- **Offline replay.** While online the clip is loaded into memory (and `farmer/sw.js` caches the four files), so a clip for an alert already on the phone plays with no signal.
+- **Records on each incident** (all in `core/sim-core.js`, all separate from acknowledgement and resolution): `recv` (delivered to the demo phone), `heard` (clip played on the phone), `calls` (admin's simulated call log). Playing a clip or logging a call never acknowledges, reviews or resolves anything. Heard is queued while the phone has no signal and reaches admin when it is back online.
+- **Connectivity.** *Farmer phone connection* in the simulator panel switches the demo phone between Online and No signal. Alerts that start while it has no signal are *Pending delivery* in admin and do not appear on the phone; alerts already on the phone, and their clips, keep working. Delivery is only tracked for the two ponds on the demo phone.
+- **Admin.** The pond drawer has an *Incident follow-up* card (Sent, Delivered, Voice clip, Acknowledged, Admin review, Resolved) and a simulated **Call farmer** (log Reached or No answer).
+- **Test:** `NODE_PATH=$(npm root -g) node tests/voice.spec.js` (52 checks).
 
 ## How the data model works
 - **One pond snapshot.** `Core.status(pond, now)` is the single source for a pond's status, last reading and units. The admin and the farmer app both read it.
@@ -25,7 +35,7 @@ One static site that runs the FinSight admin dashboard and the FinSight farmer a
 - **Offline.** An offline pond keeps its last-known water status; offline is a device state, never "normal" or "bad water".
 
 ## What the prototype does not do
-No real SMS, voice calls or push, no real devices, no sign-in or pond authorisation, no sync between phones (state is kept in the browser). These need a backend and field work. Species limits are drafts pending expert review, and the Bangla needs a native review.
+No real SMS, voice calls or push (the voice clips are synthetic drafts played inside the page; nothing is dialled or sent), no real devices, no sign-in or pond authorisation, no sync between phones (state is kept in the browser). These need a backend and field work. Species limits are drafts pending expert review, and the Bangla needs a native review.
 
 ## Changes to the two apps
 - Admin: readings, status, battery, tamper, "last seen", acknowledgement, messages and the clock come from the core. Status rules are unchanged.

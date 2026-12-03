@@ -39,11 +39,11 @@
   function fresh() {
     var d = dhaka();
     // New visitors start in Live (Dhaka time) mode. State saved by older versions has no "live" field and stays Manual.
-    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], mixLog: [], acks: {}, incAcks: {}, incRev: {}, dayBase: 0,
+    return { v: 1, rev: 0, live: true, liveDay: d.day, anchor: { real: Date.now(), sim: d.min }, running: true, rate: RATES.slow, log: [], mixLog: [], acks: {}, incAcks: {}, incRev: {}, calls: {}, heard: {}, recv: {}, net: { offline: false, at: 0 }, dayBase: 0,
       since: {}, msgs: [], reads: {}, sel: "PD-103", ui: { theme: null, lang: null }, resets: 0 };
   }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) { s.mixLog = s.mixLog || []; s.incRev = s.incRev || {}; s.dayBase = s.dayBase || 0; return s; } } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.anchor && s.log) { s.mixLog = s.mixLog || []; s.incRev = s.incRev || {}; s.calls = s.calls || {}; s.heard = s.heard || {}; s.recv = s.recv || {}; s.net = s.net || { offline: false, at: 0 }; s.dayBase = s.dayBase || 0; return s; } } catch (e) {}
     return null;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -88,6 +88,10 @@
     Object.keys(S.acks).forEach(function (k) { S.acks[k].at += d; });
     Object.keys(S.incAcks).forEach(function (k) { S.incAcks[k].at += d; });
     Object.keys(S.incRev).forEach(function (k) { S.incRev[k].at += d; });
+    Object.keys(S.heard).forEach(function (k) { S.heard[k].at += d; });
+    Object.keys(S.recv).forEach(function (k) { S.recv[k].at += d; });
+    Object.keys(S.calls).forEach(function (k) { S.calls[k].forEach(function (c) { c.at += d; }); });
+    if (S.net) S.net.at += d;
     S.dayBase = (S.dayBase || 0) - d / DAY;           // absolute time = minutes + dayBase days: incident IDs and dates never change when the day wraps
     Object.keys(S.since).forEach(function (k) { S.since[k].t += d; });
     S.msgs.forEach(function (m) { m.at += d; });
@@ -292,7 +296,9 @@
   function resetPond(pid) {
     mutate(function () { S.log = S.log.filter(function (e) { return e.pid !== pid; }); S.mixLog = S.mixLog.filter(function (e) { return e.pid !== pid; }); delete S.acks[pid]; delete S.since[pid];
       Object.keys(S.incAcks).forEach(function (k) { if (S.incAcks[k].pid === pid) delete S.incAcks[k]; });
-      Object.keys(S.incRev).forEach(function (k) { if (S.incRev[k].pid === pid) delete S.incRev[k]; }); });
+      Object.keys(S.incRev).forEach(function (k) { if (S.incRev[k].pid === pid) delete S.incRev[k]; });
+      [S.heard, S.recv].forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k].pid === pid) delete m[k]; }); });
+      Object.keys(S.calls).forEach(function (k) { if (S.calls[k].length && S.calls[k][0].pid === pid) delete S.calls[k]; }); });
   }
   function resetAll() {
     sync(); var ui = S.ui, sel = S.sel, rs = (S.resets || 0) + 1, oldRev = S.rev;
@@ -316,6 +322,44 @@
   function incAckMany(list) { mutate(function () { list.forEach(function (x) { S.incAcks[x.id] = x.o; }); }); }
   function incRevMany(list) { mutate(function () { list.forEach(function (x) { S.incRev[x.id] = x.o; }); }); }
   function incRevGet(id) { return S.incRev[id] || null; }
+
+
+  /* ---------- voice alerts, calls and the phone connection (V2 demo) ----------
+     Sent, Delivered, Heard, Acknowledged and Resolved are separate facts, each stored on its own:
+     - Sent: the alert exists (the incident opened). Not stored; derived from the incident.
+     - Delivered (recv): the demo phone received it. Only tracked for the ponds on the demo phone; it needs the phone to be online.
+     - Heard (heard): the farmer played the voice clip. Playing offline is queued on the phone and reaches the admin when the phone is back online.
+     - Acknowledged (incAcks) and Resolved (derived by the engine) are unchanged; hearing a clip never touches either.
+     - Calls (calls): the admin's log of simulated calls (Reached or No answer). No call is placed. */
+  var PHONE_PONDS = ["PD-103", "PD-142"];
+  function netOffline() { return !!(S.net && S.net.offline); }
+  function setOffline(on) {
+    on = !!on; if (on === netOffline()) return;
+    mutate(function () {
+      S.net = { offline: on, at: cur };
+      if (!on) Object.keys(S.heard).forEach(function (k) { S.heard[k].synced = true; });
+    }, "net");
+  }
+  /* mark incidents on the demo phone as delivered, if the phone is online. Writes only when something is new, so calling it every second is cheap. */
+  function deliver(list) {
+    if (netOffline()) return 0;
+    var add = list.filter(function (i) { return PHONE_PONDS.indexOf(i.pid) >= 0 && !S.recv[i.id]; });
+    if (!add.length) return 0;
+    /* delivered when the alert started, unless the phone was offline then: it arrives when the phone was last switched (back) online */
+    var floor = S.net && S.net.at ? S.net.at : -1e12;
+    mutate(function () { add.forEach(function (i) { S.recv[i.id] = { at: Math.min(cur, Math.max(i.start, floor)), pid: i.pid }; }); }, "quiet");
+    return add.length;
+  }
+  function recvOf(id) { return S.recv[id] || null; }
+  function onPhone(pid) { return PHONE_PONDS.indexOf(pid) >= 0; }
+  function markHeard(id, pid) {
+    mutate(function () { var h = S.heard[id] || { n: 0, pid: pid }; h.n++; h.at = cur; h.synced = !netOffline(); S.heard[id] = h; }, "quiet");
+  }
+  function heardOf(id) { return S.heard[id] || null; }
+  function logCall(id, pid, out) {
+    mutate(function () { (S.calls[id] = S.calls[id] || []).push({ out: out, at: cur, pid: pid }); }, "state");
+  }
+  function callsOf(id) { return S.calls[id] || []; }
 
   /* ---------- messages (admin to farmer) ---------- */
   function recipients(o) {
@@ -343,6 +387,9 @@
     Object.keys(S.acks).forEach(function (k) { c(S.acks[k], "at"); });
     Object.keys(S.incAcks).forEach(function (k) { c(S.incAcks[k], "at"); });
     Object.keys(S.incRev).forEach(function (k) { c(S.incRev[k], "at"); });
+    Object.keys(S.heard).forEach(function (k) { c(S.heard[k], "at"); });
+    Object.keys(S.recv).forEach(function (k) { c(S.recv[k], "at"); });
+    Object.keys(S.calls).forEach(function (k) { S.calls[k].forEach(function (x) { c(x, "at"); }); });
     Object.keys(S.since).forEach(function (k) { c(S.since[k], "t"); });
     S.msgs.forEach(function (m) { c(m, "at"); });
     Object.keys(S.reads).forEach(function (k) { c(S.reads, k); });
@@ -408,6 +455,7 @@
     log: function () { return S.log; }, mixLog: function () { return S.mixLog; }, pushLog: pushLog, setMix: setMix, hook: function (h) { for (var k in h) HOOK[k] = h[k]; },
     ackPond: ackPond, ackOf: ackOf, incAck: incAck, incAckGet: incAckGet, incAckMany: incAckMany, incRevMany: incRevMany, incRevGet: incRevGet,
     absMin: function (m) { return m + (S.dayBase || 0) * DAY; }, dayBase: function () { return S.dayBase || 0; }, baseTamper: function (pid) { return B[pid] ? B[pid].tamper : null; },
+    offline: netOffline, setOffline: setOffline, deliver: deliver, recvOf: recvOf, onPhone: onPhone, markHeard: markHeard, heardOf: heardOf, logCall: logCall, callsOf: callsOf, net: function () { return S.net; },
     sendMessage: sendMessage, msgs: function () { return S.msgs; }, markRead: markRead, readAt: function (id) { return S.reads[id]; }, recipients: recipients,
     ui: function () { return S.ui || {}; }, setUI: setUI,
     sel: function () { return S.sel; }, setSel: function (pid) { mutate(function () { S.sel = pid; }, "sel"); },

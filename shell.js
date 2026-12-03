@@ -88,6 +88,8 @@
     $("#sxNowLbl").textContent = live ? "Dhaka" : "Demo"; $("#sxTz").textContent = live ? "Dhaka time · live" : "Demo time · manual";
     $$("#sxSpeed button").forEach(function (b) { b.setAttribute("aria-pressed", String(!live && b.dataset.rate === Core.rateName())); });
     $("#sxClockNote").textContent = live ? "Following the real clock in Bangladesh (Asia/Dhaka, UTC+6). Any speed, jump or pause control switches to Manual." : (Core.running() ? "Manual clock running. Oxygen is lowest near dawn." : "Paused. Press Play to continue.");
+    $$("#sxNet button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.net === "off") === Core.offline())); });
+    $("#sxNetNote").textContent = Core.offline() ? "The phone has no signal. New alerts for PD-103 and PD-142 stay Pending delivery in the admin dashboard. Alerts already on the phone, and their voice clips, still work." : "The phone is online. Alerts for PD-103 and PD-142 reach it at once. Switch to No signal before starting a scenario to see Pending delivery, or after an alert has arrived to replay it offline.";
     var chips = chip(st.state);
     if (st.state !== st.water && st.water !== "normal") chips += chip(st.water, "Last known: " + ST[st.water]);
     if (st.batt < 20) chips += chip("device", "Battery " + st.batt + "%");
@@ -128,6 +130,7 @@
   function flash(msg) { var n = $("#sxAckNote"); n.textContent = msg; }
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.net) { Core.setOffline(t.dataset.net === "off"); return; }
     if (t.dataset.scen) { Core.scenario(Core.sel(), t.dataset.scen); return; }
     if (t.dataset.mode || t.dataset.rate || t.dataset.jump || t.dataset.adv || t.id === "sxPlay") { try { if (t.dataset.mode === "live") sessionStorage.removeItem("sx-manual"); else sessionStorage.setItem("sx-manual", "1"); } catch (x) {} }
     if (t.dataset.mode) { Core.setLive(t.dataset.mode === "live"); return; }

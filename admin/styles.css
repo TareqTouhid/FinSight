@@ -860,3 +860,18 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 .morefilters{display:flex;flex-wrap:wrap;gap:var(--sp-3);flex-basis:100%}
 
 .cl-list{margin:0;padding-left:var(--sp-5);display:grid;gap:var(--sp-1)}
+
+/* incident follow-up: separate delivery, voice, acknowledgement, review and call records */
+.fu-card .fu{padding:var(--sp-3) 0;border-top:var(--bw) solid var(--border-card)}
+.fu-card .fu:first-of-type{border-top:0}
+.fu-h{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:baseline;justify-content:space-between}
+.fu-steps{list-style:none;margin:var(--sp-2) 0;padding:0;display:grid;gap:var(--sp-2)}
+.fu-s{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:var(--sp-2);align-items:start}
+.fu-k{font:var(--type-label);color:var(--heading)}
+.fu-v{font:var(--type-body);color:var(--text)}
+.fu-hint{margin:var(--sp-2) 0 0;color:var(--text-2)}
+.fu-panel{margin-top:var(--sp-3);padding:var(--sp-3);border-radius:var(--r8);background:var(--selected)}
+.fu-panel p{margin:0 0 var(--sp-2)}
+.fu-log{margin:var(--sp-3) 0 0;padding-left:var(--sp-5)}
+.fu-nolog{margin:var(--sp-3) 0 0}
+@media (max-width:560px){.fu-s{grid-template-columns:1fr;gap:2px}}
