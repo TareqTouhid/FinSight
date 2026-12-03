@@ -6,16 +6,15 @@ demonstrate the workflow offline. Replace them with a native-speaker recording, 
 before any real farmer hears them (same file names, no code change).
 
 Run:  pip install espeakng-loader && apt/ffmpeg available  ->  python3 tools/make_clips.py
-Needs: ffmpeg on PATH. Output: farmer/audio/<kind>-<pond number>.mp3 and farmer/audio/manifest.json
+Needs: ffmpeg and node on PATH. Wording comes from core/voice-scripts.js. Output: farmer/audio/<script id>-<pond number>.mp3 and farmer/audio/manifest.json
 """
 import ctypes, json, os, struct, subprocess, tempfile, wave
 import espeakng_loader as e
 
 NUM = {"103": "একশো তিন", "142": "একশো বিয়াল্লিশ"}  # pond numbers spoken as words (ponds shown in the farmer app)
-KINDS = {  # kind -> sentence; {n} = pond number. One short next step each; no treatment advice.
-    "offline": "{n} নম্বর পুকুরের যন্ত্র থেকে নতুন তথ্য আসছে না। সাহায্য পেতে ফোনের চিহ্নে চাপ দিন।",
-    "oxygen": "{n} নম্বর পুকুরে অক্সিজেন খুব কম। এখনই পুকুরে গিয়ে দেখুন।",
-}
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+# one source of wording: core/voice-scripts.js (also shown as the written text in both apps)
+SCR = json.loads(subprocess.check_output(["node", "-e", "const V=require('./core/voice-scripts.js');console.log(JSON.stringify({s:V.SCRIPTS,p:V.CLIP_PONDS}))"], cwd=ROOT))
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "farmer", "audio")
 
 lib = ctypes.CDLL(e.get_library_path())
@@ -42,9 +41,13 @@ def synth(text, mp3):
 
 os.makedirs(OUT, exist_ok=True)
 man = {"voice": "eSpeak NG bn (synthetic draft, needs native recording and wording review)", "clips": {}}
-for kind, tpl in KINDS.items():
-    for num, words in NUM.items():
-        name = "%s-%s.mp3" % (kind, num); text = tpl.replace("{n}", words)
+for old in os.listdir(OUT):
+    if old.endswith(".mp3"): os.unlink(os.path.join(OUT, old))
+for sid, sc in SCR["s"].items():
+    if sc.get("noPond") or not sc.get("trigger"): continue
+    for num in SCR["p"]:
+        name = "%s-%s.mp3" % (sid, num)
+        text = ("জরুরি। " if sc["urgent"] else "") + NUM[num] + " নম্বর পুকুর। " + sc["bn"]
         sec = synth(text, os.path.join(OUT, name))
         man["clips"][name] = {"text": text, "seconds": round(sec, 1)}
         print(name, round(sec, 1), "s")

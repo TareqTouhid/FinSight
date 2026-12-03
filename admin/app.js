@@ -594,7 +594,7 @@ function todoCard(p){if(p.state==="normal")return "";var a=alertType(p),ex=alert
   (nt?'<p class="todo-a">Admin note, '+esc(nt.when)+'<span lang="bn">'+esc(nt.text)+'</span></p>':"")+
   '<p class="small todo-st">'+esc(alertStatus(p))+'</p><div class="acts"><button class="btn sm" data-msg="'+p.id+'" aria-label="Message owner of '+p.id+'">Message owner</button></div>'+
   '<p class="small muted todo-n">'+esc(alertCtx(p))+'. Wording is a draft pending review by BFRI / fisheries officers. Information only; nothing is changed automatically.</p></div>'}
-/* ---------- incident follow-up (V2 preview): Sent, Delivered, Voice clip played, Acknowledged, Reviewed and Resolved are separate records.
+/* ---------- incident follow-up (V2 preview): Sent, Delivered, Voice message played, Acknowledged, Reviewed and Resolved are separate records.
    Calling the farmer is simulated: the admin logs the outcome, nothing is dialled. A call never acknowledges or resolves an incident. ---------- */
 var FU={open:null};
 var RESPEN={handling:"I'm handling it",caretaker:"Call the caretaker",sensor:"Sensor looks wrong",admin:"Seen by admin"};
@@ -603,11 +603,13 @@ function followable(i){return (i.kind==="water"&&!i.recovering&&recLevel(i)!=="w
 function pendingDelivery(i){return Core.onPhone(i.pid)&&!Core.recvOf(i.id)}
 function playedSeen(i){var h=Core.heardOf(i.id);return h&&h.synced?h:null}
 function fuStep(k,state,label,txt){return '<li class="fu-s"><span class="fu-k">'+k+'</span><span class="fu-v"><span class="chip '+(state==="ok"?"s-normal":"s-offline")+'">'+esc(label)+'</span> '+esc(txt)+'</span></li>'}
-function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSeen(i),far=Core.incAckOf(i),rev=Core.incRevOf(i),calls=Core.callsOf(i.id),urg=i.kind==="device"||recLevel(i)==="critical",st="";
- st+=fuStep("Sent","ok","Sent",fuWhen(i.start)+" · in-app alert, SMS and voice clip (simulated, nothing real is sent)");
+function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSeen(i),far=Core.incAckOf(i),rev=Core.incRevOf(i),calls=Core.callsOf(i.id),st="";
+ st+=fuStep("Sent","ok","Sent",fuWhen(i.start)+" · in-app alert, SMS and voice message (simulated, nothing real is sent)");
+ var sid=FinSightVoice.of(i),vm=sid?FinSightVoice.text(sid,i.pid.replace("PD-",""),"en"):"";
+ if(vm)st+=fuStep("Voice message","ok","Sent",fuWhen(i.start)+" · the farmer hears this and reads the same words as text: \u201c"+vm+"\u201d");
  st+=ph?(rc?fuStep("Delivered","ok","Delivered","reached the farmer's phone "+fuWhen(rc.at)):fuStep("Delivered","no",Core.offline()?"Pending delivery":"Delivering","the farmer's phone has no signal, so the alert has not arrived"))
   :fuStep("Delivered","no","Not tracked","delivery is only tracked for the two ponds on the pilot phone");
- st+=urg?(ph?(h?fuStep("Voice clip","ok","Played","played on the phone "+h.n+(h.n===1?" time":" times")+", last "+fuWhen(h.at)+". Playing is not an acknowledgement"):fuStep("Voice clip","no","Not played yet","no play reported by the phone")):fuStep("Voice clip","no","Not tracked","")):fuStep("Voice clip","no","Tone only","warning alerts use a soft tone and no spoken clip");
+ st+=ph?(h?fuStep("Played","ok","Played","played on the phone "+h.n+(h.n===1?" time":" times")+", last "+fuWhen(h.at)+". Playing is not an acknowledgement"):fuStep("Played","no","Not played yet","no play reported by the phone")):fuStep("Played","no","Not tracked","");
  st+=far?fuStep("Acknowledged","ok","Acknowledged","farmer responded: "+(RESPEN[far.k]||far.k)+" · "+fuWhen(far.at)):fuStep("Acknowledged","no","Not acknowledged","the farmer has not responded yet");
  st+=rev?fuStep("Admin review","ok","Reviewed",fuWhen(rev.at)):fuStep("Admin review","no","Not reviewed","");
  st+=fuStep("Resolved","no",i.recovering?"Recovering":"Open",i.recovering?"confirming readings":"not resolved yet");
@@ -619,7 +621,7 @@ function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSee
   (open?'<div class="fu-panel" id="fup-'+esc(i.id)+'" role="group" aria-label="Simulated call"><p class="small"><b>Simulated call</b> to '+esc(p.farmer)+' ('+esc(p.phone)+'). No real call is placed. Log what happened:</p><div class="acts"><button class="btn sm" type="button" data-fuout="reached" data-finc="'+esc(i.id)+'" data-fpid="'+p.id+'">Reached</button><button class="btn sm" type="button" data-fuout="noanswer" data-finc="'+esc(i.id)+'" data-fpid="'+p.id+'">No answer</button><button class="btn sm" type="button" data-fucall="'+esc(i.id)+'">Cancel</button></div></div>':"")+
   log+'</div>'}
 function followCard(p){var l=(p.incs||[]).filter(followable).sort(function(a,b){return (b.kind==="water")-(a.kind==="water")||b.start-a.start});if(!l.length)return "";
- return '<div class="card fu-card"><h3>Incident follow-up</h3><p class="small muted">Each step is recorded separately. A voice clip played or a call logged never marks an incident acknowledged or resolved.</p>'+l.map(function(i){return fuBlock(p,i)}).join("")+'</div>'}
+ return '<div class="card fu-card"><h3>Incident follow-up</h3><p class="small muted">Each step is recorded separately. A voice message played or a call logged never marks an incident acknowledged or resolved.</p>'+l.map(function(i){return fuBlock(p,i)}).join("")+'</div>'}
 function detailBody(p){
  var r=p.r,off=p.offline,par=PAR[F.param]||PAR.do;
  function m(key,l,v,u,flag,cls,rng){return '<button class="metric" data-param="'+key+'" aria-pressed="'+(F.param===key)+'"><span class="ml">'+l+'</span><span class="mr"><b class="mv">'+(off?"—":v)+'</b>'+(u?'<span class="mu">'+u+'</span>':"")+'</span><span class="mf'+(!off&&flag?" "+(cls||""):"")+'">'+(!off&&flag?flag:"")+'</span><span class="mg">'+(rng||"")+'</span><span class="sr">'+(off?", no current reading":"")+' ('+PAR[key].full+', show trend)</span></button>'}

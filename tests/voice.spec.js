@@ -17,12 +17,17 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const incIds = (pid) => pg.evaluate((p) => { const o = FinSightCore.openIncs(p); return o.map(i => ({ id: i.id, kind: i.kind, key: i.key, dev: i.dev, role: i.role })); }, pid);
 
   /* ---------- clips ---------- */
-  const files = ["offline-103", "offline-142", "oxygen-103", "oxygen-142"];
+  const V = await Fm().evaluate(() => JSON.parse(JSON.stringify({ ids: Object.keys(FinSightVoice.SCRIPTS).filter(k => FinSightVoice.clipFile(k, "103")) })));
+  const files = V.ids.flatMap(k => [k + "-103", k + "-142"]);
   const stat = await Promise.all(files.map(async f => { const r = await pg.request.get(BASE + "farmer/audio/" + f + ".mp3"); return { f, s: r.status(), n: (await r.body()).length }; }));
-  ok("V1 four bundled Bangla clips are served (offline and oxygen, ponds 103 and 142)", stat.every(x => x.s === 200 && x.n > 8000), JSON.stringify(stat));
+  ok("V1 a bundled Bangla clip is served for every voice message that can fire, for ponds 103 and 142 (" + files.length + " clips)", files.length >= 22 && stat.every(x => x.s === 200 && x.n > 8000), JSON.stringify(stat.filter(x => x.s !== 200 || x.n <= 8000)));
   const man = JSON.parse(await (await pg.request.get(BASE + "farmer/audio/manifest.json")).text());
   ok("V1 manifest says the voice is a synthetic draft needing native recording", /synthetic draft/i.test(man.voice) && /native/i.test(man.voice), man.voice);
-  ok("V1 the device-offline script is the one Touhid supplied", /নম্বর পুকুরের যন্ত্র থেকে নতুন তথ্য আসছে না। সাহায্য পেতে ফোনের চিহ্নে চাপ দিন।/.test(man.clips["offline-103.mp3"].text));
+  ok("V1 the device-offline clip says the research script (no new reading, check in person, phone button)", /যন্ত্র থেকে নতুন মাপ আসেনি। পুকুরে গিয়ে নিজে দেখুন। সাহায্য লাগলে ফোনের বোতামে চাপ দিন/.test(man.clips["dev_off-103.mp3"].text));
+  const scr = await Fm().evaluate(() => FinSightVoice.SCRIPTS);
+  const allEn = Object.values(scr).map(x => x.en).join(" ");
+  ok("V1 scripts: every pond script has one next step, no script tells the farmer to add lime (they say wait for advice)", Object.keys(scr).length === 16 && !/add (some )?lime\b(?! or anything)/i.test(allEn) && /Do not add lime or anything else until they advise/.test(scr.ph_low.en), allEn.slice(0, 80));
+  ok("V1 scripts: pond name comes first and urgent ones start with Urgent", await Fm().evaluate(() => FinSightVoice.text("do3", "103", "en") === "Urgent. Pond 103. " + FinSightVoice.SCRIPTS.do3.en && FinSightVoice.text("do2", "103", "en").indexOf("Pond 103. ") === 0 && /^জরুরি। ১০৩ নম্বর পুকুর। /.test(FinSightVoice.text("do3", "103", "bn"))));
 
   /* ---------- critical alert arrives: card order, badge, one pulse ---------- */
   await reset();
@@ -31,7 +36,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const arr = await Fm().evaluate(() => { const c = document.querySelector("#main .vcard"); return c ? { cls: c.className, delay: c.style.animationDelay, urgent: c.classList.contains("urgent"), name: getComputedStyle(c).animationName, iter: getComputedStyle(c).animationIterationCount } : null; });
   ok("V2 a critical alert is the first card on the farmer home", arr && arr.urgent, JSON.stringify(arr));
   ok("V2 it pulses once on arrival (one iteration)", arr && /pulse/.test(arr.cls) && arr.iter === "1", JSON.stringify(arr));
-  await settle(2200);
+  await settle(3400); /* a slow machine can delay a render by a second or two; the pulse itself is 1.4 s */
   const later = await Fm().evaluate(() => { const c = document.querySelector("#main .vcard"); return { cls: c.className, name: getComputedStyle(c).animationName }; });
   await settle(1500);
   const later2 = await Fm().evaluate(() => { const c = document.querySelector("#main .vcard"); return { cls: c.className, name: getComputedStyle(c).animationName }; });
@@ -60,18 +65,39 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* ---------- tapping plays the clip; replay; Played is not Acknowledged or Resolved ---------- */
   const urgent = ord[0];
-  ok("V3 the oxygen clip for PD-103 is bundled", urgent.file === "audio/oxygen-103.mp3", urgent.file);
+  ok("V3 the critical-oxygen clip for PD-103 is bundled", urgent.file === "audio/do3-103.mp3", urgent.file);
   await pg.waitForTimeout(600);
-  await Fm().evaluate((id) => { document.querySelector('#main .vmain[data-vplay="' + id + '"]').click(); }, urgent.id);
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id);
   await settle(1800);
   const heard = await Fm().evaluate((id) => ({ h: FinSightCore.heardOf(id), via: FS21.voice.AUD.last, ack: FinSightCore.incAckOf(FinSightCore.openIncs("PD-103").find(i => i.id === id)), open: FinSightCore.openIncs("PD-103").some(i => i.id === id) }), urgent.id);
-  ok("V3 tapping the card plays the bundled clip (or the Bangla speech fallback) and records it as played", heard.h && heard.h.n === 1 && heard.via && /bundled|file|speech/.test(heard.via.via), JSON.stringify(heard));
+  ok("V3 pressing play plays the bundled clip (or the Bangla speech fallback) and records it as played", heard.h && heard.h.n === 1 && heard.via && /bundled|file|speech/.test(heard.via.via), JSON.stringify(heard));
   ok("V3 playing does not acknowledge or resolve", !heard.ack && heard.open, JSON.stringify(heard));
-  await Fm().evaluate((id) => { FS21.voice.stop(); document.querySelector('#main .vbig[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(1800);
+  await Fm().evaluate((id) => { FS21.voice.stop(); document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(1800);
   const heard2 = await Fm().evaluate((id) => FinSightCore.heardOf(id), urgent.id);
-  ok("V3 the large replay button plays it again", heard2 && heard2.n === 2, JSON.stringify(heard2));
-  const bigH = await Fm().evaluate((id) => document.querySelector('#main .vbig[data-vplay="' + id + '"]').getBoundingClientRect().height, urgent.id);
-  ok("V3 the replay button is large (at least 52 px tall)", bigH >= 52, bigH);
+  ok("V3 pressing play again plays it again", heard2 && heard2.n === 2, JSON.stringify(heard2));
+  const bigH = await Fm().evaluate((id) => document.querySelector('#main .vplay[data-vplay="' + id + '"]').getBoundingClientRect().height, urgent.id);
+  ok("V3 the play button is large (at least 52 px tall)", bigH >= 52, bigH);
+
+  /* ---------- voice message player: waveform, progress marker, elapsed time, pause, written text ---------- */
+  await Fm().evaluate(() => { FS21.voice.stop(); FS21.render(); }); await settle(300);
+  const idle = await Fm().evaluate((id) => { const p = document.querySelector('#main .vplayer[data-wid="' + id + '"]'); return { bars: p.querySelectorAll(".vbars:not(.vfill) i").length, time: p.querySelector(".vtime").textContent, mark: !!p.querySelector(".vmark"), p: p.style.getPropertyValue("--p"), hasTextBtn: !!document.querySelector("#main .vcard .vbig,#main .vcard .vphone") }; }, urgent.id);
+  ok("V14 the player has a waveform of bars, a progress marker and a time label 0:00 / total", idle.bars >= 24 && idle.mark && /^0:00 \/ 0:\d\d$/.test(idle.time) && parseFloat(idle.p) === 0, JSON.stringify(idle));
+  ok("V14 the old Hear the tone and Help buttons are gone from the card", !idle.hasTextBtn && await Fm().evaluate(() => !/Hear the tone/.test(document.querySelector("#main").innerText)));
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(3200);
+  const mid = await Fm().evaluate((id) => { const p = document.querySelector('#main .vplayer[data-wid="' + id + '"]'); return { time: p.querySelector(".vtime").textContent, p: parseFloat(p.style.getPropertyValue("--p")), label: p.querySelector(".vplay").getAttribute("aria-label"), st: FS21.voice.AUD.st }; }, urgent.id);
+  ok("V14 while playing: the marker moved, the elapsed time counts up and the button offers Pause", mid.p > 5 && mid.p < 100 && !/^0:00 /.test(mid.time) && /Pause/.test(mid.label) && mid.st === "playing", JSON.stringify(mid));
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(500);
+  const paused = await Fm().evaluate((id) => { const p = document.querySelector('#main .vplayer[data-wid="' + id + '"]'); return { p: parseFloat(p.style.getPropertyValue("--p")), label: p.querySelector(".vplay").getAttribute("aria-label"), st: FS21.voice.AUD.st, el: FS21.voice.AUD.el && FS21.voice.AUD.el.paused }; }, urgent.id);
+  await settle(1200);
+  const paused2 = await Fm().evaluate((id) => parseFloat(document.querySelector('#main .vplayer[data-wid="' + id + '"]').style.getPropertyValue("--p")), urgent.id);
+  ok("V14 pause keeps the place (marker stays put) and the button offers Play", paused.st === "paused" && /Play/.test(paused.label) && Math.abs(paused2 - paused.p) < 0.5 && paused.p > 5, JSON.stringify([paused, paused2]));
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(1500);
+  const resumed = await Fm().evaluate((id) => ({ p: parseFloat(document.querySelector('#main .vplayer[data-wid="' + id + '"]').style.getPropertyValue("--p")), st: FS21.voice.AUD.st }), urgent.id);
+  ok("V14 play after pause carries on from the same place", resumed.st === "playing" && resumed.p > paused.p, JSON.stringify([paused.p, resumed]));
+  const txt0 = await Fm().evaluate((id) => { FS21.voice.stop(); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); return { t: c.querySelector(".vsay").textContent, en: c.querySelector(".vgloss") && c.querySelector(".vgloss").textContent, lab: c.querySelector(".vtl").textContent }; }, urgent.id);
+  ok("V14 the same message is attached as text: Bangla script and an English copy, pond name first", /^জরুরি। ১০৩ নম্বর পুকুর। /.test(txt0.t) && /^Urgent\. Pond 103\. The fish may have trouble breathing/.test(txt0.en) && /Written message/.test(txt0.lab), JSON.stringify(txt0));
+  const hdr = await Fm().evaluate(() => { const h = document.querySelector("#hdr"); return { call: !!h.querySelector(".callbtn svg"), links: [...h.querySelectorAll("a")].map(a => a.getAttribute("href")), btns: h.querySelectorAll("button").length, label: h.querySelector(".callbtn").getAttribute("aria-label") }; });
+  ok("V14 the home header has one phone button (call the FinSight admin) and the logo, no chat or bell", hdr.call && hdr.btns === 1 && JSON.stringify(hdr.links) === '["#/settings"]' && /FinSight admin/.test(hdr.label), JSON.stringify(hdr));
 
   /* ---------- two distinct tones ---------- */
   const tones = await Fm().evaluate(() => {
@@ -83,11 +109,11 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
     AC.prototype.createOscillator = orig; return out; });
   ok("V4 critical and warning have two different tones (urgent: three beeps alternating pitch; warning: one soft chime)", tones.urgent.length === 3 && tones.care.length === 1 && tones.urgent[0][1] !== tones.urgent[1][1] && tones.urgent[0][0] !== tones.care[0][0], JSON.stringify(tones));
 
-  /* warning cards have a tone only: tapping records no voice-clip play */
+  /* warning cards also have a voice message: soft tone, then the clip */
   const care = ord.find(x => x.c === "care");
-  await Fm().evaluate((id) => { document.querySelector('#main .vmain[data-vplay="' + id + '"]').click(); }, care.id); await settle(300);
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, care.id); await settle(2200);
   const careH = await Fm().evaluate((id) => ({ h: FinSightCore.heardOf(id), last: FS21.voice.AUD.last }), care.id);
-  ok("V4 a warning plays the soft tone only (no clip, nothing recorded as a spoken play)", !careH.h && careH.last.via === "tone", JSON.stringify(careH));
+  ok("V4 a warning plays the soft tone, then its spoken message, and records the play", careH.h && careH.h.n === 1 && /bundled|file|speech/.test(careH.last.via), JSON.stringify(careH));
 
   /* ---------- admin follow-up: five separate steps ---------- */
   await pg.evaluate(() => { frames[0].location.hash = "#/pond/PD-103"; }); await settle(900);
@@ -95,9 +121,12 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const oxFu = fu && fu.find(x => /-DO-/.test(x.id));
   ok("V5 admin pond drawer has an Incident follow-up card", !!fu && !!oxFu, JSON.stringify(fu));
   const names = oxFu ? oxFu.steps.map(s => s.split("=")[0]) : [];
-  ok("V5 Sent, Delivered, Voice clip, Acknowledged, Admin review and Resolved are separate lines", ["Sent", "Delivered", "Voice clip", "Acknowledged", "Admin review", "Resolved"].every(n => names.indexOf(n) >= 0), JSON.stringify(names));
+  ok("V5 Sent, Delivered, Voice message, Played, Acknowledged, Admin review and Resolved are separate lines", ["Sent", "Delivered", "Voice message", "Played", "Acknowledged", "Admin review", "Resolved"].every(n => names.indexOf(n) >= 0), JSON.stringify(names));
   const stv = oxFu ? Object.fromEntries(oxFu.steps.map(s => s.split("="))) : {};
-  ok("V5 after the farmer played the clip: Delivered and Played, but not Acknowledged or Resolved", stv.Delivered === "Delivered" && stv["Voice clip"] === "Played" && stv.Acknowledged === "Not acknowledged" && stv.Resolved === "Open", JSON.stringify(stv));
+  ok("V5 after the farmer played the clip: Delivered and Played, but not Acknowledged or Resolved", stv.Delivered === "Delivered" && stv.Played === "Played" && stv.Acknowledged === "Not acknowledged" && stv.Resolved === "Open", JSON.stringify(stv));
+
+  const vmTxt = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); const r = f && [...f.querySelectorAll(".fu-s")].find(x => x.querySelector(".fu-k").textContent === "Voice message"); return r ? r.textContent : null; });
+  ok("V5 admin sees the exact text and time of the voice message that was sent", vmTxt && /today \d\d:\d\d/.test(vmTxt) && /The fish may have trouble breathing\. Turn on the pond aerator/.test(vmTxt) && /Urgent\. Pond 103\./.test(vmTxt), String(vmTxt));
 
   /* ---------- Call farmer (simulated) ---------- */
   await A().evaluate(() => { document.querySelector('#drawer [data-fucall]').click(); }); await settle(250);
@@ -156,39 +185,39 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   /* ---------- farmer offline AFTER receiving: replay still works; the play reaches admin only when back online ---------- */
   await pg.waitForTimeout(700);
   const dl = await Fm().evaluate(() => Object.keys(FS21.voice.AUD.blobs));
-  ok("V8 the clip was loaded onto the phone while it was online", dl.indexOf("audio/oxygen-103.mp3") >= 0, JSON.stringify(dl));
+  ok("V8 the clip was loaded onto the phone while it was online", dl.indexOf("audio/do3-103.mp3") >= 0, JSON.stringify(dl));
   await pg.evaluate(() => FinSightCore.setOffline(true)); await settle(700);
   const offList = await vlist();
   ok("V8 an alert already on the phone stays visible with no signal", offList.some(x => x.c === "urgent" && x.key === "do"));
   const offId = offList.find(x => x.c === "urgent" && x.key === "do").id;
-  await Fm().evaluate((id) => { document.querySelector('#main .vbig[data-vplay="' + id + '"]').click(); }, offId); await settle(1800);
+  await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, offId); await settle(1800);
   const offH = await Fm().evaluate((id) => ({ h: FinSightCore.heardOf(id), via: FS21.voice.AUD.last }), offId);
   ok("V8 replay works with no signal, from the bundled clip", offH.h && offH.h.n === 1 && offH.via.via === "bundled", JSON.stringify(offH));
   ok("V8 a play with no signal is queued on the phone (not yet reported)", offH.h && offH.h.synced === false);
   await pg.evaluate(() => { frames[0].location.hash = "#/pond/PD-103"; }); await settle(900);
   const offAdmin = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
-  ok("V8 admin does not see the offline play yet", offAdmin && offAdmin["Voice clip"] === "Not played yet", JSON.stringify(offAdmin));
-  const ackOff = await Fm().evaluate((id) => { const b = document.querySelector('#main .vseen[data-ack-inc="' + id + '"]'), h = document.querySelector('#main .vphone[data-vhelp="' + id + '"]'); return { seenDis: b && b.getAttribute("aria-disabled"), helpDis: h && h.getAttribute("aria-disabled") }; }, offId);
+  ok("V8 admin does not see the offline play yet", offAdmin && offAdmin.Played === "Not played yet", JSON.stringify(offAdmin));
+  const ackOff = await Fm().evaluate((id) => { const b = document.querySelector('#main .vseen[data-ack-inc="' + id + '"]'), h = document.querySelector('#hdr .callbtn'); return { seenDis: b && b.getAttribute("aria-disabled"), helpDis: h && h.getAttribute("aria-disabled") }; }, offId);
   ok("V8 responding and calling are disabled with no signal", ackOff.seenDis === "true" && ackOff.helpDis === "true", JSON.stringify(ackOff));
   await Fm().evaluate((id) => { document.querySelector('#main .vseen[data-ack-inc="' + id + '"]').click(); }, offId); await settle(300);
   ok("V8 pressing Seen with no signal does not acknowledge", await Fm().evaluate((id) => !FinSightCore.incAckOf(FinSightCore.openIncs("PD-103").find(i => i.id === id)), offId));
   await pg.evaluate(() => FinSightCore.setOffline(false)); await settle(900);
   const offAdmin2 = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
-  ok("V8 once the phone is back online the play reaches admin", offAdmin2 && offAdmin2["Voice clip"] === "Played", JSON.stringify(offAdmin2));
+  ok("V8 once the phone is back online the play reaches admin", offAdmin2 && offAdmin2.Played === "Played", JSON.stringify(offAdmin2));
 
   /* ---------- device offline: the first recording ---------- */
   await reset();
   await pg.evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); FinSightCore.scenario("PD-103", "offline", "*"); FinSightCore.advance(45); }); await settle(900);
   const dv = await vlist();
   const off = dv.find(x => x.kind === "device" && x.dev === "offline");
-  ok("V9 a silent monitoring device gives an urgent voice card with the offline clip", off && off.c === "urgent" && off.file === "audio/offline-103.mp3", JSON.stringify(dv));
+  ok("V9 a silent monitoring device gives an urgent voice card with the device-stopped clip", off && off.c === "urgent" && off.file === "audio/dev_off-103.mp3", JSON.stringify(dv));
   const txt = await Fm().evaluate(() => document.querySelector("#main .vcard.urgent .vsay").textContent);
-  ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুরের যন্ত্র থেকে নতুন তথ্য আসছে না। সাহায্য পেতে ফোনের চিহ্নে চাপ দিন।/.test(txt), txt);
-  const phone = await Fm().evaluate(() => { const b = document.querySelector("#main .vcard.urgent .vphone"); return b && b.querySelector("svg") ? b.getAttribute("aria-label") : null; });
-  ok("V9 the phone sign the clip mentions is a visible button, labelled as a preview", phone && /no call is placed/i.test(phone), String(phone));
-  await Fm().evaluate((id) => { document.querySelector('#main .vphone[data-vhelp="' + id + '"]').click(); }, off.id); await settle(500);
-  const helped = await Fm().evaluate((id) => { const i = FinSightCore.openIncs("PD-103").find(x => x.id === id); return { ack: i && FinSightCore.incAckOf(i) }; }, off.id);
-  ok("V9 pressing the phone sign records the farmer's own response (not a real call)", helped.ack && helped.ack.k === "caretaker", JSON.stringify(helped));
+  ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুর। পুকুরের যন্ত্র থেকে নতুন মাপ আসেনি। পুকুরে গিয়ে নিজে দেখুন। সাহায্য লাগলে ফোনের বোতামে চাপ দিন।/.test(txt), txt);
+  const phone = await Fm().evaluate(() => { const b = document.querySelector("#hdr .callbtn"); return b && b.querySelector("svg") ? b.getAttribute("aria-label") : null; });
+  ok("V9 the phone button the message mentions is visible at the top, labelled as a preview", phone && /no call is placed/i.test(phone), String(phone));
+  await Fm().evaluate(() => { document.querySelector("#hdr .callbtn").click(); }); await settle(400);
+  const helped = await Fm().evaluate((id) => { const i = FinSightCore.openIncs("PD-103").find(x => x.id === id); return { ack: i && FinSightCore.incAckOf(i), toast: document.querySelector("#toast").textContent }; }, off.id);
+  ok("V9 pressing the phone button says no call was placed and is not tied to any alert (no acknowledgement)", !helped.ack && /no call was placed/i.test(helped.toast), JSON.stringify(helped));
 
   /* ---------- shared incident model ---------- */
   const same = await pg.evaluate(() => { const a = frames[0].PG.PONDS.find(p => p.id === "PD-103"); frames[0].PG.debug.evalAll(); return { admin: (a.incs || []).map(i => i.id).sort(), farmer: FinSightCore.openIncs("PD-103").map(i => i.id).sort() }; });
