@@ -109,10 +109,6 @@ function todoOf(x,p,lang){var t=D.ACTIONS[x],tr=tempRange(p)||[0,0],v={warn:p.wa
 function sampling(p){var r=p.r;if(p.offline)return {fast:false,l:"Last known: every 5 min"};
  var fast=(r.do<p.warn+.6&&p.trend!=="up")||(p.trend==="down"&&r.do<p.warn+2)||r.do<p.crit;
  return {fast:fast,l:fast?"Sampling every 1 min while DO falls":"Sampling every 5 min"}}
-function bufNote(p){var k=fresh(p.nodes[0].seen);
- if(k==="stale")return "One upload missed. If the next one is also missed (about 30 min in total) a silent-hub alert goes to the owner and the technician.";
- if(k==="silent")return "Silent for "+fmtAge(p.nodes[0].seen)+": owner and technician "+D.TECH[p.district]+" have been alerted. If the hub is still powered it keeps up to 7 days of readings and sends them when the link returns, so this gap may fill in. If it was removed or damaged, those readings may be lost.";
- return "Readings are uploaded on schedule. If the network drops, the hub keeps 7 days of readings and sends them later."}
 function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(hideToast,Math.min(10000,Math.max(6000,m.length*90)))}
 function hideToast(){clearTimeout(toast.t);$("#toast").classList.remove("on")}
 (function(){var t=$("#toast");t.addEventListener("mouseenter",function(){clearTimeout(toast.t)});t.addEventListener("mouseleave",function(){if(t.classList.contains("on")){clearTimeout(toast.t);toast.t=setTimeout(hideToast,3000)}})})();
@@ -569,20 +565,10 @@ function viewSpecies(){var sk=Object.keys(S);
 function pondMap(p){var dots=p.nodes.map(function(n,i){var s=i===0?p.state:(p.state==="critical"&&i===1?"warning":p.offline?"offline":"normal");
   return '<g><circle cx="'+(40+n.x*240)+'" cy="'+(30+n.y*130)+'" r="'+(n.role==="hub"?14:10)+'" fill="'+ST[s].c+'" stroke="var(--surface)" stroke-width="2"/><text class="pm-t" x="'+(40+n.x*240)+'" y="'+(34+n.y*130)+'" text-anchor="middle">'+(n.role==="hub"?"H":"S")+'</text><text x="'+(40+n.x*240)+'" y="'+(30+n.y*130+28)+'" text-anchor="middle">'+ST[s].l+'</text></g>'}).join("");
  return '<svg class="pondmap" data-vbw="320" viewBox="0 0 320 190" role="img" aria-label="Pond map with node status"><path d="M30,95 C20,40 90,12 170,20 C250,14 305,50 298,100 C300,155 230,178 160,172 C90,178 36,150 30,95Z" fill="var(--tinted)" stroke="var(--line-strong)" stroke-width="1.5"/>'+dots+'</svg>'}
-function freshCard(p){var n=p.nodes[0],k=fresh(n.seen),sm=sampling(p);
- return '<div class="card"><h3>Data &amp; sampling</h3><dl class="dlist"><dt>Last update</dt><dd>'+fchip(k)+' <span class="muted">'+fmtAge(n.seen)+' ago</span></dd><dt>Sampling</dt><dd>'+esc(sm.l)+'</dd><dt>Upload</dt><dd>Every 15 min; at once if an alarm level is crossed</dd><dt>Buffer</dt><dd>7 days of readings are kept on the hub if the network is down</dd></dl><p class="small muted" style="margin:var(--sp-3) 0 0">'+esc(bufNote(p))+'</p></div>'}
 function tamperCard(p){var t=p.tamper;if(!t)return "";var x=TK[t.k],gps=t.k==="gps";
  return '<div class="card sline s-device" role="group" aria-label="'+(gps?"Hub location alert":"Hub tamper alert")+'">'+ic(gps?"pin":"shield","s20")+'<div><b>'+(gps?"Hub location changed (optional GPS).":"Tamper alert: "+x.l+".")+'</b> <span>'+esc(tamperLine(p))+'.</span><div class="muted small" style="margin-top:var(--sp-1)">'+(gps?"GPS shows the last known location. It is a hint only: the signal is weak under metal or in a bag.":"Recorded with a timestamp"+(p.offline?", then the hub went silent":"")+". Technician for "+p.district+": "+D.TECH[p.district]+".")+' Sensors cannot tell who did it. A hub that is smashed instantly may go silent before it can send this message: the silent-hub alert follows after about 30 min at the latest.</div>'+
   '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-msg="'+p.id+'" aria-label="Message owner of '+p.id+'">Message owner</button><button class="btn sm" data-toast="Technician for '+esc(p.district)+': '+esc(D.TECH[p.district])+'">Technician contact</button></div></div></div>'}
 function ngArmed(){var h=nowM()/60;return h>=18||h<6}
-function guardCard(p){var g=p.guard;if(!g)return "";var armed=ngArmed(),run=g.ar&&p.state==="critical",ngl=g.ngLast,arl=g.arLast;
- return '<div class="card"><h3>'+ic("moon","s16")+' Night guard'+(g.ar?' &amp; automatic aerator':'')+'</h3><div class="muted small" style="margin:0 0 var(--sp-3)">Pilot module for ponds with a poisoning history ('+esc(g.hist)+'). Not part of the standard hub.</div>'+
- '<dl class="dlist"><dt>Night guard</dt><dd><span class="chip '+(armed?"s-normal":"s-offline")+'">'+ic(armed?"moon":"sun","s14")+(armed?"Armed":"Standby")+'</span> '+(armed?"since 18:00. Siren and light on the bank, SMS and voice call if someone walks up.":"Arms itself after dark (about 18:00 to 06:00).")+'</dd>'+
- '<dt>Last triggered</dt><dd>'+histWhen({d:ngl.d,t:ngl.t})+': siren and light on, event saved with a timestamp.</dd>'+
- (g.ar?'<dt>Auto aerator</dt><dd><span class="chip '+(run?"s-critical":"s-normal")+'">'+ic("fan","s14")+(run?"Running":"Standby")+'</span> '+(run?"Started automatically at "+hh(minutes-p.since)+" when oxygen fell below this pond's critical level ("+p.crit+" mg/L). It runs for a set time (2 h), then reports by SMS.":"Starts by itself if oxygen falls below this pond's critical level ("+p.crit+" mg/L) or falls fast, runs for a set time (2 h), then reports by SMS.")+'</dd>'+
- '<dt>Last started</dt><dd>'+histWhen({d:arl.d,t:arl.t})+' at DO '+arl.doAt+' mg/L, ran '+(arl.mins/60)+' h.</dd>':'<dt>Auto aerator</dt><dd>Not fitted. This pond has the night guard only.</dd>')+'</dl>'+
- '<div class="acts" style="margin-top:var(--sp-3)"><button class="btn sm" data-toast="Night guard paused for 2 hours">I\'m at the pond</button>'+(run?'<button class="btn sm" data-toast="Switch-off request recorded. The monitoring device has not confirmed it.">Switch aerator off</button>':"")+'</div>'+
- '<p class="small muted" style="margin:var(--sp-3) 0 0">Limits: water sensors see poison only after it is in the water and cannot tell who did it. The night guard acts before that. Expect false alarms (dogs, cattle, family) and a few weeks of tuning per site. The aerator helps with low oxygen; it does not neutralise poison. A manual override switch stays on site.</p></div>'}
 function alertStatus(p){var inc=p.incs||[];
  if(!inc.length)return p.state==="offline"?"Check power and signal; technician: "+D.TECH[p.district]:"";
  if(p.needAck&&p.needAck.length)return p.needAck.length>1?p.needAck.length+" incidents need review":"Needs review";
@@ -634,7 +620,7 @@ function detailBody(p){
   rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
  
  var note='<div class="card note"><div class="nic">'+ic("pulse","s24")+'</div><div class="nt"><h3>Monitoring note</h3><p>'+esc(shortNote(p))+'</p></div><button class="nbtn" data-more aria-expanded="'+F.more+'">'+(F.more?"Hide details":"View details")+'</button></div>';
- var h=mets+chartCard+todoCard(p)+followCard(p)+AdminSetup.devicesCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
+ var h=mets+chartCard+todoCard(p)+followCard(p)+AdminSetup.devicesCard(p)+(p.state==='critical'||p.state==='warning'||p.state==='watch'?note:'')+tamperCard(p);
  var ac=actions(p),crit=(p.state==="critical"||p.state==="warning");
  if(ac.length&&(p.state==='critical'||F.more))h+='<div class="card"><h3>Safe first actions</h3><ul style="margin:0;padding-left:var(--sp-5)">'+ac.map(function(a){return "<li>"+a+"</li>"}).join("")+'</ul><div class="muted small" style="margin-top:var(--sp-2)">No chemical dosing advice until approved by an expert.</div>'+(crit?'<div style="margin-top:var(--sp-3);display:flex;gap:var(--sp-2);flex-wrap:wrap"><button class="btn sm" data-ack="'+p.id+'"'+(p.ack?" disabled":"")+'>I\'m handling it</button><button class="btn sm" data-toast="Calling caretaker '+esc(p.caretaker)+'">Call caretaker</button><button class="btn sm" data-toast="Marked: sensor looks wrong">Sensor looks wrong</button></div>':"")+'</div>';
  if(F.more){
@@ -648,7 +634,7 @@ function detailBody(p){
  return '<div class="detail">'+h+'</div>'}
 var drawerId=null,lastKey=null,pushed=false,under="ponds",firstRoute=true;
 var BEHIND=["#app","#bottomnav","#more",".skip"];
-function drawerInner(p){return '<header class="dhead"><div class="dtitle"><h2 id="drawerTitle">'+p.id+'</h2><div class="dsub">'+esc(speciesLine(p))+' · '+ha(p)+' ha · '+p.district+'</div></div>'+spill(p)+'<button class="iconbtn plain x" aria-label="Close pond details">'+ic("x")+'</button></header><div class="db">'+detailBody(p)+'</div>'}
+function drawerInner(p){return '<header class="dhead"><div class="dtitle"><h2 id="drawerTitle">'+p.id+'</h2><div class="dsub">'+esc(speciesLine(p))+' · '+ha(p)+' ha · '+p.district+'</div><div class="dsub dlast">Last update: '+FR[fresh(p.nodes[0].seen)].l+', '+fmtAge(p.nodes[0].seen)+' ago</div></div>'+spill(p)+'<button class="iconbtn plain x" aria-label="Close pond details">'+ic("x")+'</button></header><div class="db">'+detailBody(p)+'</div>'}
 function shown(e){return !!(e.getClientRects&&e.getClientRects().length)}
 function focusKey(el){var as=["data-open","data-pond","data-msg","data-amenu"];for(var i=0;i<as.length;i++){var v=el.getAttribute(as[i]);if(v!=null)return el.tagName.toLowerCase()+(el.classList&&el.classList.length?"."+el.classList[0]:"")+"["+as[i]+'="'+v+'"]'}return null}
 function openFrom(el,id){var tag=el.tagName,k=(tag==="BUTTON"||(el.classList&&el.classList.contains("pin")))?focusKey(el):null;lastKey=k||'button.pname[data-pond="'+id+'"]';

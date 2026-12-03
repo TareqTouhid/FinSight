@@ -595,6 +595,7 @@ col.w-n{width:3.5rem}col.w-p{width:8.5rem}col.w-a{width:5.5rem}col.w-s{width:9re
 .drawer .dtitle{min-width:0;flex:1 1 auto}
 .drawer .dtitle h2{margin:0}
 .drawer .dsub{font:var(--type-caption);color:var(--text-muted);overflow-wrap:anywhere}
+.drawer .dlast{margin-top:2px}
 .drawer .dhead .spill,.drawer .dhead .x{flex:none}
 .drawer .db{padding:var(--sp-4) var(--sp-5) var(--sp-12)}
 .detail{display:grid;gap:var(--sp-4);align-content:start}
