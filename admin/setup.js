@@ -114,11 +114,23 @@
     return '<li class="su-dev" data-dev="' + esc(n.id) + '"><figure class="su-ph"><img src="' + esc(Setup.photoSrc(n)) + '" alt="' + (kind === "demo" ? "Demo photo of " : "Photo of ") + esc(n.name) + ', ' + esc(Setup.sideLabel(n.side)) + ' side" width="96" height="72"><figcaption class="psub">' + (kind === "demo" ? "Demo photo" : "Photo") + '</figcaption></figure>' +
       '<div class="su-di"><div class="su-dh"><b>' + (i + 1) + ' · ' + esc(n.name) + '</b> <span class="tag main">' + esc(Setup.sideLabel(n.side)) + ' side</span>' + (i === 0 ? ' <span class="tag">Main device</span>' : "") + '</div>' +
       '<div class="psub">' + esc(n.id) + (co ? " · " + co + (n.hasCoords || n.setup ? (n.hasCoords ? "" : " (demo position)") : " (demo position)") : " · no coordinates") + '</div>' +
-      '<div class="su-st">' + statusOf(p, n) + '</div><div class="psub">Battery ' + n.batt + '%' + (u ? " · last data " + H.fmtAge(Math.round(u.seen)) + " ago" : "") + '</div></div></li>';
+      '<div class="su-st">' + statusOf(p, n) + '</div>' + devReadLine(p, n) + '<div class="psub">Battery ' + n.batt + '%' + (u ? " · last data " + H.fmtAge(Math.round(u.seen)) + " ago" : "") + '</div></div></li>';
   }
   /* "Devices on this pond": used in the pond drawer */
+  function avgLine(p) {
+    var st = Core.evalPond ? Core.evalPond(p.id) : null, c = st && st.contrib;
+    if (!c || p.nodes.length < 2) return "";
+    var why = (st.devReads || []).filter(function (d) { return !d.in; }).map(function (d) { return d.name + (d.why === "offline" ? " (offline)" : " (sensor reading not plausible)"); });
+    return '<p class="small" style="margin:0 0 var(--sp-2)"><b>Pond value = average of ' + c.n + ' of ' + c.total + ' devices</b>' + (why.length ? ' · left out: ' + esc(why.join(", ")) : "") + '. Each device keeps its own four sensors; an alert on one device still shows even if the average looks fine.</p>';
+  }
+  function devReadLine(p, n) {
+    var st = Core.evalPond ? Core.evalPond(p.id) : null, d = st && (st.devReads || []).filter(function (x) { return x.id === n.id; })[0];
+    if (p.nodes.length < 2) return "";
+    if (!d || !d.r) return '<div class="psub">Own readings: none right now' + (d && d.why === "offline" ? " (device offline)" : "") + '</div>';
+    return '<div class="su-rd">Oxygen ' + d.r["do"] + ' mg/L · pH ' + d.r.ph + ' · ' + d.r.t + ' °C · EC ' + d.r.ec + ' µS/cm' + (d.in ? "" : ' <span class="psub">(not in the average)</span>') + '</div>';
+  }
   function devicesCard(p) {
-    return '<div class="card su-card"><h3>Devices on this pond</h3><p class="small muted" style="margin:0 0 var(--sp-2)">Where each device sits, with its photo. An alert always says which device and which side raised it.</p>' + sketch(p) +
+    return '<div class="card su-card"><h3>Devices on this pond</h3><p class="small muted" style="margin:0 0 var(--sp-2)">Where each device sits, with its photo. An alert always says which device and which side raised it.</p>' + avgLine(p) + sketch(p) +
       '<ul class="su-devs">' + p.nodes.map(function (n, i) { return devCard(p, n, i); }).join("") + '</ul>' +
       '<div class="acts"><a class="btn sm" href="#/farmer/' + esc(p.farmerId || "") + '">Manage devices</a></div></div>';
   }

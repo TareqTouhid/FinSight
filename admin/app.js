@@ -352,9 +352,11 @@ function openAM(btn,last){if(AM.btn)closeAM();var id=btn.dataset.amenu,m=amEl();
  m.parentNode.hidden=false;m.hidden=false;placeAM();var it=amItems();it[last?it.length-1:0].focus({preventScroll:true})}
 function closeAM(ret){var b=AM.btn;if(!b)return;AM.btn=null;AM.el.hidden=true;AM.el.parentNode.hidden=true;b.setAttribute("aria-expanded","false");if(ret&&b.isConnected)b.focus({preventScroll:true})}
 function recIssue(r){var i=r.i,p=r.p;
- if(i.kind==="water"){var k=i.key;
-  if(k==="do"){var l=recLevel(i);return l==="critical"?"Oxygen critically low":l==="warning"?"Low oxygen":"Oxygen close to warn level"}
-  return {"ph:low":"pH below range","ph:high":"pH above range","t:high":"Temperature above range","t:low":"Temperature below range"}[k]||"Water reading out of range"}
+ if(i.kind==="water"){var k=i.key,base;
+  if(k==="do"){var l=recLevel(i);base=l==="critical"?"Oxygen critically low":l==="warning"?"Low oxygen":"Oxygen close to warn level"}
+  else base={"ph:low":"pH below range","ph:high":"pH above range","t:high":"Temperature above range","t:low":"Temperature below range"}[k]||"Water reading out of range";
+  if(i.scope==="device"){var dv=(p.nodes||[]).filter(function(n){return n.id===i.u})[0];return base+" on "+(dv?dv.name+" · "+window.FinSightSetup.sideLabel(dv.side)+" side":i.u)+" (pond average is better)"}
+  return base}
  if(i.dev==="offline")return (i.role==="hub"?"Monitoring device silent":"Extra sensor silent")+(i.active?", last data "+fmtAge(Math.max(0,Core.now()-(i.start-30)))+" ago":"");
  if(i.dev==="battery")return "Hub battery low"+(i.pct!=null?" ("+i.pct+"%)":"");
  if(i.dev==="gps")return "Hub location changed";

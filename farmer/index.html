@@ -677,7 +677,10 @@ var ACT2={sat_battery:{en:"Charge or replace the additional sensor battery. Oxyg
  sat_silent:{en:"Check the additional sensor power and signal. Temperature and EC from this unit are missing; the monitoring device is still reporting.",bn:"স্যাটেলাইটের বিদ্যুৎ ও সংকেত পরীক্ষা করুন। এই ইউনিটের তাপমাত্রা ও EC আসছে না; হাব চালু আছে।"}};
 function todo(key,e){var t=ACT[key]||ACT2[key],tr=e.pr.t||[0,0],v={warn:e.pr.warn,crit:e.pr.crit,tlo:tr[0],thi:tr[1]};return t?N(t[lang].replace(/\{(\w+)\}/g,function(_,k){return v[k]})):""}
 var TK={opened:{en:"opened",bn:"খোলা হয়েছে"},power:{en:"power cut",bn:"বিদ্যুৎ কাটা"},moved:{en:"moved",bn:"সরানো হয়েছে"},removed:{en:"removed",bn:"সরিয়ে নেওয়া হয়েছে"},gps:{en:"location changed",bn:"অবস্থান বদলেছে"}};
-function incName(inc){
+function devWhere(inc){var p=(window.FARM_DATA.ponds||[]).filter(function(x){return x.id===inc.pid})[0],n=p&&p.nodes.filter(function(x){return x.id===inc.u})[0];if(!n)return "";var sd={north:["উত্তর","north"],south:["দক্ষিণ","south"],east:["পূর্ব","east"],west:["পশ্চিম","west"],inlet:["পানি ঢোকার","inlet"],outlet:["পানি বেরোনোর","outlet"],centre:["মাঝের","centre"]}[n.side];
+ return " · "+n.name+(sd?(lang==="bn"?" ("+sd[0]+" পাশ)":" ("+sd[1]+" side)"):"")}
+function incName(inc){var b=incName0(inc);return inc.kind==="water"&&inc.scope==="device"?b+devWhere(inc):b}
+function incName0(inc){
  if(inc.kind==="water"){var k=inc.key,lv=inc.active?inc.lvNow:inc.peak;
   if(k==="do")return lv===3?L("অক্সিজেন সংকটজনক","Critical oxygen"):lv===2?L("পানিতে অক্সিজেন কম","Low oxygen"):L("অক্সিজেন সীমার কাছে","Oxygen near limit");
   if(k==="ph:high")return L("পানির pH বেশি","High pH");if(k==="ph:low")return L("পানির pH কম","Low pH");
@@ -981,7 +984,7 @@ function avgNote(k,ds,e,q){return ""; /* removed: too much text on Data */ if(!q
  return L("গড়ে সীমার বাইরের "+fmtAge(n*15)+" ধরা আছে। গড় দেখে এখনকার অবস্থা বোঝা যায় না।","Average includes "+fmtAge(n*15)+" outside range. It does not show current conditions.")}
 function kTile(k,ds,e){var q=kpiOf(ds,k),pr=e.pr,fs=latestState(k,q,e),multi=e.p.nodes.length>1,note=avgNote(k,ds,e,q),
  lim=k==="ph"?L("সীমা ","Limit ")+N(pr.phLo)+"–"+N(pr.phHi):k==="t"?(pr.t?L("প্রজাতির সীমা ","Species range ")+N(pr.t[0])+"–"+N(pr.t[1])+" °C":L("প্রজাতিগুলোর মিলিত সীমা নেই","The stocked species share no range")):L("EC পানির অবস্থা বদলায় না।","EC does not change the water status."),
- lab={ph:L("সর্বশেষ pH","Latest pH"),t:L("সর্বশেষ তাপমাত্রা","Latest temperature")+(multi?L(" (হাব)"," (monitoring device)"):""),ec:L("সর্বশেষ EC","Latest EC")}[k],unit={ph:"",t:"°C",ec:"µS/cm"}[k],icn={ph:"drop",t:"thermo",ec:"waves"}[k];
+ lab={ph:L("সর্বশেষ pH","Latest pH"),t:L("সর্বশেষ তাপমাত্রা","Latest temperature")+(multi?L(" (পুকুরের গড়)"," (pond average)"):""),ec:L("সর্বশেষ EC","Latest EC")}[k],unit={ph:"",t:"°C",ec:"µS/cm"}[k],icn={ph:"drop",t:"thermo",ec:"waves"}[k];
  return '<div class="card kt'+(k==="ec"?' wide':'')+'" data-kpi="'+k+'" data-avg="'+(q?q.avg:"")+'" data-latest="'+(q?q.last:"")+'" data-state="'+(fs&&fs.sev?fs.sev:"none")+'"><span class="cap kcap">'+ic(icn,"s14")+esc(lab)+'</span>'+
   '<span class="kn">'+(q?fv(k,q.last):"—")+(unit&&q?'<small>'+unit+'</small>':'')+'</span>'+
   (fs?'<span class="flag"><i class="dotf d-'+fs.c+'" aria-hidden="true"></i>'+esc(fs.t)+'</span>':'')+
@@ -1059,7 +1062,7 @@ function viewData(id){var e=EVAL[id]||EVAL[P[0].id],ds=dataSeries(e,range),R=RAN
    '<div class="da-v">'+(q?fv(k,q.avg):"—")+(u&&q?'<small>'+u+'</small>':'')+'</div>'+miniBars(bk)+
    '<span class="cap">'+esc(avgLabel())+'</span></div></section>';
  h+='<section class="sec" aria-labelledby="wt-h"><div class="card dm-trend"><div class="trend-h"><h2 id="wt-h">'+L(pShort(k)+"-এর প্রবণতা",pShort(k)+" trend")+'</h2>'+ic("chart","s20")+'</div>'+
-  '<p class="cap">'+(e.p.nodes.length>1?esc(L("হাবের মাপ · ","Readings · ")):esc(L("মাপ · ","Readings · ")))+esc(rangeLabel())+'</p>'+
+  '<p class="cap">'+(e.p.nodes.length>1?esc(L("পুকুরের গড় মাপ · ","Pond average · ")):esc(L("মাপ · ","Readings · ")))+esc(rangeLabel())+'</p>'+
   '<div class="chartbox" data-id="'+e.p.id+'" data-k="'+k+'" data-r="'+range+'"></div>'+lohiRow(ds,k)+
   '<p class="cap">'+esc(L("বারের উচ্চতা ওই সময়ের গড়। সরু রেখা সর্বনিম্ন থেকে সর্বোচ্চ মাপ দেখায়। ওই সময়ে কোনো মাপ সীমার বাইরে গেলে বারের রং হলুদ বা লাল হয়।","Bar height is the average for that period. The thin line runs from the lowest to the highest reading. A bar turns amber or red if any reading in that period was outside the limit."))+'</p>'+
   '<p class="cap">'+esc(limitText(k,e))+(k!=="ec"?". ":" · ")+esc(chartNote(k,e)+profNote(ds,e))+(ds.big.length?' '+L("হ্যাচ করা = মাপ আসেনি।","Hatched = no readings."):'')+'</p>'+
@@ -1129,7 +1132,7 @@ function viewPond(id){var p=P.filter(function(x){return x.id===id})[0];if(!p)ret
  if(issue){
   h+='<section class="sec" aria-labelledby="s-att">'+secHead(L("যেসব সমস্যা দেখা দিয়েছে","Needs attention"),'<a class="btn" href="#/alerts/'+id+'">'+ic("bell","s16")+L("সতর্কবার্তা","Alerts")+' ('+N(nAl)+')</a>',"s-att")+'<div class="card">'+attentionCard(e)+'</div></section>'}
  h+='<section class="sec" aria-labelledby="s-read">'+secHead(e.stale?L("সর্বশেষ জানা মান","Last known readings"):L("এখনকার মাপ","Current readings"),frChip(e),"s-read")+'<div class="card"><p class="sm muted">'+esc(ageText(e))+'</p>'+tiles(e,true)+unitTemps(e)+'<p class="cap">'+esc(L("সীমা মজুদ করা প্রজাতি থেকে আসে (নিচে “পুকুরের তথ্য”)।","Limits come from the stocked species (see Pond information below)."))+'</p>'+ecExplain(e)+'</div></section>';
- h+='<section class="sec" aria-labelledby="s-trend">'+secHead(L("পানির প্রবণতা","Water trends"),'',"s-trend")+'<div class="card">'+trendChips()+'<p class="cap">'+(e.p.nodes.length>1?esc(L("হাবের মাপ · ","Readings · ")):"")+esc(pr.l[lang])+' ('+pr.u+') · '+L("গত ২৪ ঘণ্টা","last 24 hours")+'</p><div class="chartbox" data-id="'+id+'" data-k="'+trendKey+'" data-r="24h"></div>'+statsRow(ds,trendKey)+(profNote(ds,e)?'<p class="cap">'+esc(profNote(ds,e))+'</p>':'')+'<a class="btn" href="#/data/'+id+'">'+ic("chart")+L("৭ ও ৩০ দিনের ডেটা","7 and 30 day data")+'</a></div></section>';
+ h+='<section class="sec" aria-labelledby="s-trend">'+secHead(L("পানির প্রবণতা","Water trends"),'',"s-trend")+'<div class="card">'+trendChips()+'<p class="cap">'+(e.p.nodes.length>1?esc(L("পুকুরের গড় মাপ · ","Pond average · ")):"")+esc(pr.l[lang])+' ('+pr.u+') · '+L("গত ২৪ ঘণ্টা","last 24 hours")+'</p><div class="chartbox" data-id="'+id+'" data-k="'+trendKey+'" data-r="24h"></div>'+statsRow(ds,trendKey)+(profNote(ds,e)?'<p class="cap">'+esc(profNote(ds,e))+'</p>':'')+'<a class="btn" href="#/data/'+id+'">'+ic("chart")+L("৭ ও ৩০ দিনের ডেটা","7 and 30 day data")+'</a></div></section>';
  h+='<section class="sec" aria-labelledby="s-dev">'+secHead(L("যন্ত্রের বিবরণ","Device details"),'',"s-dev")+deviceCard(e)+'</section>';
  h+='<section class="sec" aria-labelledby="s-info">'+secHead(L("পুকুরের তথ্য","Pond information"),'',"s-info")+infoCard(e)+'</section>';
  h+='<section class="sec" aria-labelledby="s-hist">'+secHead(L("সতর্কবার্তার ইতিহাস","Alert history"),'',"s-hist")+historyCard(e)+'</section>';

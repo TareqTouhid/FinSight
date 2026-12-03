@@ -70,12 +70,12 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* S6 offline hub */
   await C("FinSightCore.resetAll()"); await settle();
-  await C("FinSightCore.scenario('PD-142','deviceok')"); await C("FinSightCore.scenario('PD-142','offline')"); await C("FinSightCore.advance(40)"); await settle();
+  await C("FinSightCore.scenario('PD-142','deviceok')"); await C("FinSightCore.scenario('PD-142','offline','*')"); await C("FinSightCore.advance(40)"); await settle();
   a = await adm("PD-142"); f = await far("PD-142");
   ok("S6 admin Offline", a.state === "offline", a.state);
   ok("S6 farmer shows offline device state", f.devs.includes("offline"), JSON.stringify(f.devs));
   ok("S6 both list the same open incidents", a.inc.slice().sort().join() === f.open.slice().sort().join(), JSON.stringify([a.inc, f.open]));
-  await C("FinSightCore.scenario('PD-142','online')"); await settle();
+  await C("FinSightCore.scenario('PD-142','online','*')"); await settle();
 
   /* S7 battery: device issue is not a water alert */
   await C("FinSightCore.resetAll()"); await settle();

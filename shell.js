@@ -66,14 +66,15 @@
     sel.value = Core.sel();
     buildDevSelect();
   }
-  /* device scenarios (offline, battery, tamper) can target one device on the pond; water scenarios always use the main device */
+  /* "Whole pond" applies a scenario to the pond (every device); picking one device applies it to that device only: its own oxygen, pH, battery, tamper or silence.
+     The pond value is the average of the devices that report, so one device in trouble can raise its own alert while the pond average still looks fine. */
   function buildDevSelect() {
     var d = $("#sxDev"); if (!d) return;
     var p = Core.pond(Core.sel()), prev = d.value, FS = window.FinSightSetup;
-    d.innerHTML = (p ? p.nodes : []).map(function (n, i) { return '<option value="' + n.id + '">' + (i === 0 ? "Main device" : esc(n.name || n.id)) + (FS && n.side ? " · " + esc(FS.sideLabel(n.side)) + " side" : "") + "</option>"; }).join("");
-    if (prev && d.querySelector('option[value="' + prev + '"]')) d.value = prev;
+    d.innerHTML = '<option value="">Whole pond (all devices)</option>' + (p ? p.nodes : []).map(function (n, i) { return '<option value="' + n.id + '">' + (i === 0 ? "Main device" : esc(n.name || n.id)) + (FS && n.side ? " · " + esc(FS.sideLabel(n.side)) + " side" : "") + "</option>"; }).join("");
+    d.value = prev && d.querySelector('option[value="' + prev + '"]') ? prev : "";
   }
-  var DEVSCEN = { offline: 1, online: 1, battery: 1, tamper: 1, deviceok: 1 };
+  var DEVSCEN = { offline: 1, online: 1, battery: 1, tamper: 1, moved: 1, deviceok: 1, critical: 1, warning: 1, watch: 1, ph: 1, normal: 1, recover: 1 };
   var SL = [["do", "Dissolved oxygen", "mg/L", 0.5, 12, 0.1], ["ph", "pH", "", 5, 10, 0.1], ["t", "Temperature", "°C", 15, 38, 0.1], ["ec", "EC", "µS/cm", 100, 1200, 10]];
   function buildSliders() {
     $("#sxSliders").innerHTML = SL.map(function (s) {
@@ -140,7 +141,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.dataset.net) { Core.setOffline(t.dataset.net === "off"); return; }
-    if (t.dataset.scen) { var dv = $("#sxDev"), p0 = Core.pond(Core.sel()), u0 = DEVSCEN[t.dataset.scen] && dv && dv.value && p0 && p0.nodes[0] && dv.value !== p0.nodes[0].id ? dv.value : undefined; Core.scenario(Core.sel(), t.dataset.scen, u0); return; }
+    if (t.dataset.scen) { var dv = $("#sxDev"), p0 = Core.pond(Core.sel()), u0 = !DEVSCEN[t.dataset.scen] || !dv || !p0 ? undefined : dv.value ? dv.value : (t.dataset.scen === "offline" || t.dataset.scen === "online" ? "*" : undefined); Core.scenario(Core.sel(), t.dataset.scen, u0); return; }
     if (t.id === "sxClearSetup") { if (window.FinSightSetup) window.FinSightSetup.clearAll(); return; }
     if (t.dataset.mode || t.dataset.rate || t.dataset.jump || t.dataset.adv || t.id === "sxPlay") { try { if (t.dataset.mode === "live") sessionStorage.removeItem("sx-manual"); else sessionStorage.setItem("sx-manual", "1"); } catch (x) {} }
     if (t.dataset.mode) { Core.setLive(t.dataset.mode === "live"); return; }

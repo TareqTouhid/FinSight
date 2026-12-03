@@ -178,7 +178,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* ---------- device offline: the first recording ---------- */
   await reset();
-  await pg.evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); FinSightCore.scenario("PD-103", "offline"); FinSightCore.advance(45); }); await settle(900);
+  await pg.evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); FinSightCore.scenario("PD-103", "offline", "*"); FinSightCore.advance(45); }); await settle(900);
   const dv = await vlist();
   const off = dv.find(x => x.kind === "device" && x.dev === "offline");
   ok("V9 a silent monitoring device gives an urgent voice card with the offline clip", off && off.c === "urgent" && off.file === "audio/offline-103.mp3", JSON.stringify(dv));
