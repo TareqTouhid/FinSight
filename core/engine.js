@@ -264,6 +264,9 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  var unC={sig:null,m:{}};
  Core.units=function(pid){var e=engine(),sg=e.sig();if(unC.sig!==sg){unC.sig=sg;unC.m={}}var pp=pond0(pid);if(!pp)return [];return unC.m[pid]||(unC.m[pid]=pp.nodes.map(function(u){return e.unitState(pp,u)}))};
  Core.engine=engine;Core.SPX=SPXs;Core.MIXES=MIX;
+ /* ponds and devices added in the admin after load (core/setup.js): the engine keeps its own copy of every pond, so new ones are copied in here */
+ Core.registerPond=function(p){PONDS0[p.id]=JSON.parse(JSON.stringify(p));Core.resetEngine()};
+ Core.registerNode=function(pid,n){var q=PONDS0[pid];if(!q)return;if(!q.nodes.some(function(x){return x.id===n.id}))q.nodes.push(JSON.parse(JSON.stringify(n)));Core.resetEngine()};
  Core.profileOf=function(pid){var p=pond0(pid);return p?engine().profile(p):null};
 Core.incidents=function(pid){return engine().incidents(pond0(pid))};
  Core.evalPond=function(pid){return engine().evalPond(pond0(pid))};

@@ -2,30 +2,16 @@
    Species values follow blueprint §5.1 and are "pending expert review". */
 (function(){
 var SPECIES={
- catla:{en:"Catla",bn:"কাতলা",group:"Indian major carp",air:"No",warn:5,crit:2,t:"25–32",ph:"6.5–8.5",note:"Surface feeder; usually first to gasp at dawn"},
- rui:{en:"Rui",bn:"রুই",group:"Indian major carp",air:"No",warn:5,crit:2,t:"25–32",ph:"6.5–8.5",note:""},
- mrigal:{en:"Mrigal",bn:"মৃগেল",group:"Indian major carp",air:"No",warn:5,crit:2,t:"25–32",ph:"6.5–8.5",note:"Bottom feeder"},
- silver:{en:"Silver carp",bn:"সিলভার কার্প",group:"Exotic carp",air:"No",warn:5,crit:2,t:"22–32",ph:"6.5–8.5",note:"Sensitive to low DO"},
- bighead:{en:"Bighead",bn:"বিগহেড",group:"Exotic carp",air:"No",warn:5,crit:3,t:"22–32",ph:"6.5–8.5",note:""},
- grass:{en:"Grass carp",bn:"গ্রাস কার্প",group:"Exotic carp",air:"No",warn:5,crit:2,t:"20–30",ph:"6.5–8.5",note:""},
- common:{en:"Common carp",bn:"কমন কার্প",group:"Exotic carp",air:"No",warn:4,crit:2,t:"20–32",ph:"6.5–9",note:"Hardy"},
- tilapia:{en:"Tilapia / GIFT",bn:"তেলাপিয়া",group:"Cichlid",air:"No",warn:4,crit:2,t:"25–32",ph:"6.5–9",note:"Hardy, often stocked densely"},
- pangas:{en:"Pangas",bn:"পাঙ্গাস",group:"Catfish",air:"Partly",warn:5,crit:2,t:"25–32",ph:"6.5–8.5",note:"High density, so ammonia matters more"},
- pabda:{en:"Pabda",bn:"পাবদা",group:"Catfish",air:"No",warn:4,crit:3,t:"25–31",ph:"7–8.5",note:"Fairly sensitive"},
- gulsha:{en:"Gulsha",bn:"গুলশা",group:"Catfish",air:"No",warn:4,crit:3,t:"25–31",ph:"7–8.5",note:""},
- shing:{en:"Shing",bn:"শিং",group:"Air-breathing",air:"Yes",warn:2,crit:1,t:"25–32",ph:"6.5–8.5",note:"Survives low DO; growth still suffers"},
- magur:{en:"Magur",bn:"মাগুর",group:"Air-breathing",air:"Yes",warn:2,crit:1,t:"25–32",ph:"6.5–8.5",note:""},
- koi:{en:"Koi (climbing perch)",bn:"কৈ",group:"Air-breathing",air:"Yes",warn:2,crit:1,t:"25–32",ph:"6.5–8.5",note:""},
- golda:{en:"Golda prawn",bn:"গলদা চিংড়ি",group:"Prawn",air:"No",warn:4,crit:3,t:"26–31",ph:"7–8.5",note:"Sensitive during molting"}
+ catla:{en:"Catla",bn:"কাতলা",group:"Indian major carp",layer:"Surface",air:"No",warn:5,crit:2,t:"25–32",ph:"6.5–8.5",note:"Surface feeder; usually first to gasp at dawn"},
+ silver:{en:"Silver carp",bn:"সিলভার কার্প",group:"Exotic carp",layer:"Surface",air:"No",warn:5,crit:2,t:"22–32",ph:"6.5–8.5",note:"Sensitive to low DO"},
+ grass:{en:"Grass carp",bn:"গ্রাস কার্প",group:"Exotic carp",layer:"Surface and middle",air:"No",warn:5,crit:2,t:"20–30",ph:"6.5–8.5",note:"Feeds in the upper and middle water"}
 };
+/* 3 Dec 2026: the species list is limited to the carps that live in the pond surface layer, because the monitoring device floats at the surface (Touhid's request).
+   Limits for these three are still drafts: they need validation by a fisheries expert before any field use. */
 var MIXES=[
- {id:"carp",name:"Carp polyculture",main:["rui","catla","mrigal","silver","grass","common"],sets:"Catla / silver carp",warn:5,crit:3},
- {id:"carptil",name:"Carp + tilapia",main:["rui","catla","silver","tilapia"],sets:"Catla / silver carp",warn:5,crit:3},
- {id:"carpgolda",name:"Carp + golda",main:["rui","catla","silver","golda"],sets:"Catla / silver carp; golda adds pH/temp range",warn:5,crit:3},
- {id:"pabda",name:"Pabda + gulsha",main:["pabda","gulsha"],minor:["rui"],sets:"Pabda / gulsha (5 / 3 if carp present)",warn:4,crit:3},
- {id:"tilapia",name:"Tilapia mono",main:["tilapia"],sets:"Tilapia",warn:3,crit:2},
- {id:"pangas",name:"Pangas mono (± few carp)",main:["pangas"],minor:["silver","catla"],sets:"Pangas (carp are minor → Watch only)",warn:2.5,crit:1.5},
- {id:"air",name:"Air-breathers",main:["shing","magur","koi"],sets:"Air-breathers",warn:2,crit:1}
+ {id:"carp",name:"Catla + silver + grass carp",main:["catla","silver","grass"],sets:"Catla / silver / grass carp",warn:5,crit:2},
+ {id:"catsil",name:"Catla + silver carp",main:["catla","silver"],sets:"Catla / silver carp",warn:5,crit:2},
+ {id:"silgrass",name:"Silver + grass carp",main:["silver","grass"],sets:"Silver / grass carp",warn:5,crit:2}
 ];
 MIXES.forEach(function(m){var all=m.main;m.warn=Math.max.apply(0,all.map(function(k){return SPECIES[k].warn}));m.crit=Math.max.apply(0,all.map(function(k){return SPECIES[k].crit}))});
 var DISTRICTS={
@@ -47,9 +33,9 @@ var PLAN={}; [4,17,33].forEach(function(i){PLAN[i]="critical"});
 [8,26,31,41,42].forEach(function(i){PLAN[i]="tamper"});   // rev 4: tamper alerts (water readings stay normal)
 [23,38].forEach(function(i){PLAN[i]="offline"});
 var ponds=[],dn=Object.keys(DISTRICTS);
-var mixWeights=["carp","carp","carp","carp","carp","carptil","carptil","carpgolda","pabda","pabda","tilapia","tilapia","pangas","pangas","pangas","air","air"];
+var mixWeights=["carp","carp","carp","catsil","catsil","silgrass"];
 for(var i=0;i<50;i++){
- var d=dn[i%6], c=DISTRICTS[d], mix=MIXES.filter(function(m){return m.id===mixWeights[(i*7+3)%mixWeights.length]})[0];
+ var d=dn[i%6], c=DISTRICTS[d], mix=MIXES.filter(function(m){return m.id===(i===2||i===41?"carp":mixWeights[(i*7+3)%mixWeights.length])})[0];   // PD-103 and PD-142 (the demo phone) keep the 3-species mix
  var acres=r1(0.25+rnd()*3.4), sats=acres<0.5?0:acres<2?1:Math.min(3,2+Math.floor(rnd()*2));
  var plan=PLAN[i]||"normal", warn=mix.warn, crit=mix.crit, a=1.5+rnd()*0.6, target;
  if(plan==="critical")target=crit-0.4-rnd()*0.4;
@@ -98,7 +84,7 @@ var HISTORY=[
  {d:0,t:"03:52",pond:"PD-117",lvl:"critical",type:"water",what:"DO fell below critical",res:"Acknowledged 03:58 · aerator on"},
  {d:0,t:"02:10",pond:"PD-129",lvl:"warning",type:"water",what:"pH 9.2 above range",res:"Closed 03:30 (afternoon swing)"},
  {d:-1,t:"22:41",pond:"PD-124",lvl:"device",type:"device",what:"Hub battery 12%",res:"Technician assigned"},
- {d:-1,t:"05:15",pond:"PD-108",lvl:"critical",type:"water",what:"DO 1.1 mg/L (pangas critical 1.5)",res:"Acknowledged by the owner"},
+ {d:-1,t:"05:15",pond:"PD-108",lvl:"critical",type:"water",what:"DO 1.1 mg/L (critical below 2)",res:"Acknowledged by the owner"},
  {d:-3,t:"04:48",pond:"PD-133",lvl:"warning",type:"water",what:"DO below warn level",res:"Closed 06:20"},
  {d:-3,t:"01:05",pond:"PD-146",lvl:"offline",type:"silent",what:"Hub silent for 35 min (2 missed uploads)",res:"Back online 01:40; 35 min of buffered readings uploaded"},
  {d:-4,t:"05:02",pond:"PD-121",lvl:"watch",type:"water",what:"DO falling steadily",res:"Closed 06:00"},
@@ -114,11 +100,9 @@ var HISTORY=[
  {d:-380,t:"04:40",pond:"PD-103",lvl:"warning",type:"water",what:"DO below warn level",res:"Closed 06:05 (older than 1 year: daily summary only)"}
 ];
 var DOC=[
- {g:"Indian carps (rohu, catla, mrigal)",sp:["catla","rui","mrigal"],doGood:">5",doStress:"<3 stress, <2 suffocation",t:"25–30",ph:"7.5–8.5 (6.5–9 ok)",tan:"<1 (best ≤0.5–0.8)"},
- {g:"Silver & common carp",sp:["silver","common"],doGood:">5 (common carp: growth suffers <3–4)",doStress:"<3",t:"20–28",ph:"6.5–8.5",tan:"<1"},
- {g:"Grass carp",sp:["grass"],doGood:"as other carps",doStress:"night DO crash if overfed with plants",t:"15–30",ph:"6.5–8.5",tan:"<1"},
- {g:"Tilapia",sp:["tilapia"],doGood:"5–7",doStress:"growth slows <4, immunity hit <2",t:"25–30 (min ~18)",ph:"6.5–8.5",tan:"<1"},
- {g:"Pangasius",sp:["pangas"],doGood:"≥5 (\"relatively sensitive\")",doStress:"not stated",t:"25–28",ph:"6.5–8.5",tan:"<1"}
+ {g:"Catla (Indian major carp)",sp:["catla"],doGood:">5",doStress:"<3 stress, <2 suffocation",t:"25–30",ph:"7.5–8.5 (6.5–9 ok)",tan:"<1 (best ≤0.5–0.8)"},
+ {g:"Silver carp",sp:["silver"],doGood:">5",doStress:"<3",t:"20–28",ph:"6.5–8.5",tan:"<1"},
+ {g:"Grass carp",sp:["grass"],doGood:"as other carps",doStress:"night DO crash if overfed with plants",t:"15–30",ph:"6.5–8.5",tan:"<1"}
 ];
 ponds.forEach(function(p){var i=p.idx;p.tests={tan:(i*3)%11,alk:(i*7)%45,ph:(i*5)%16,tanV:r1(0.2+((i*13)%9)/10)}});
 /* Bangladesh map: the seven division outlines from the supplied SVG (assets/bangladesh.svg), embedded so the page also works from file://.

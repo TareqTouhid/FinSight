@@ -5,7 +5,7 @@ const BASE = process.env.BASE || "http://localhost:8765/";
 const fails = [], passes = [];
 function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? "" : "  -> " + (detail || ""))); }
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); const pg = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); await ctx.addInitScript(() => { try { if (!localStorage.getItem("finsight-admin-session")) localStorage.setItem("finsight-admin-session", JSON.stringify({ demo: true, name: "Riley Chen", email: "riley.chen@example.com", at: 1 })); } catch (e) {} });  const pg = await ctx.newPage();
   pg.on("pageerror", e => fails.push("PAGE ERROR " + e.message));
   await pg.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await pg.goto(BASE); await pg.waitForFunction(() => window.frames[0] && frames[1] && frames[0].PG && frames[0].PG.debug && frames[1].FS21, null, { timeout: 15000 });
@@ -166,7 +166,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* A17: one shared change log, listed in both apps */
   const clA = await A().evaluate(() => { location.hash = "#/changelog"; return new Promise(r => setTimeout(() => r({ n: document.querySelectorAll(".cl-entry").length, first: (document.querySelector(".cl-entry h2") || {}).textContent, nav: !!document.querySelector('.rail-item[data-r="changelog"]'), shared: (window.FINSIGHT_CHANGELOG || []).length }), 300)); });
-  ok("A17 admin Change log lists every shared entry, newest first, and is in the navigation", clA.nav && clA.n === clA.shared && clA.n >= 5 && /^v1\.5/.test(clA.first || ""), JSON.stringify(clA));
+  ok("A17 admin Change log lists every shared entry, newest first, and is in the navigation", clA.nav && clA.n === clA.shared && clA.n >= 5 && /^v1\.\d+/.test(clA.first || ""), JSON.stringify(clA));
   const clF = await Fm().evaluate(() => { location.hash = "#/changelog"; FS21.render(); const n = document.querySelectorAll("#main .grp").length; const t = document.querySelector("#h1").textContent; const sh = (window.FINSIGHT_CHANGELOG || []).length; location.hash = "#/settings"; FS21.render(); const link = !!document.querySelector('#main a[href="#/changelog"]'); const rows = document.querySelectorAll(".grp .rw, .grp details").length; return { n, t, sh, link, rows }; });
   ok("A17 farmer What's new lists every shared entry and is linked from Settings (still at most 12 rows)", clF.n === clF.sh && clF.link && clF.rows <= 12, JSON.stringify(clF));
   const clSame = await pg.evaluate(() => JSON.stringify(frames[0].FINSIGHT_CHANGELOG) === JSON.stringify(frames[1].FINSIGHT_CHANGELOG));

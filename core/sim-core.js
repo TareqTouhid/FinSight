@@ -162,7 +162,9 @@
   function base(p) { return B[p.id]; }
   function phase(p) { return ((T0 - base(p).seen) % STEP + STEP) % STEP; }
   function lastGrid(p, now) { var ph = phase(p); return Math.floor((now - ph) / STEP) * STEP + ph; }
-  function silEvents(pid) { return S.log.filter(function (e) { return e.pid === pid && (e.type === "stopat" || e.type === "resume"); }); }
+  function hubId(pid) { var p = byId[pid]; return p && p.nodes && p.nodes[0] ? p.nodes[0].id : null; }
+  /* silence events of ONE unit (the pond's main device unless a unit id is given). Extra devices have their own silence events and never change the pond's hub age. */
+  function silEvents(pid, u) { var hid = u || hubId(pid); return S.log.filter(function (e) { return e.pid === pid && (e.type === "stopat" || e.type === "resume") && (hid == null || e.u == null || e.u === hid); }); }
   function hubSeen(p, now) {
     if (HOOK.hub && now === cur) return HOOK.hub(p).seen;      // the shared engine owns the reading grid
     var b = base(p), ev = silEvents(p.id), last = ev[ev.length - 1], g0 = lastGrid(p, now);
@@ -174,10 +176,10 @@
     }
     return b.seen > 20 ? b.seen : now - g0;                // pre-set stale / silent stories keep their fixed age
   }
-  function closeT(pid) { var t = -1e9; S.log.forEach(function (e) { if (e.pid === pid && e.type === "devclose" && e.t > t) t = e.t; }); return t; }
+  function closeT(pid) { var t = -1e9, hid = hubId(pid); S.log.forEach(function (e) { if (e.pid === pid && e.type === "devclose" && (e.u === "*" || e.u == null || e.u === hid) && e.t > t) t = e.t; }); return t; }
   function devEv(pid, dtype, now) {
-    var c = closeT(pid), o = null;
-    S.log.forEach(function (e) { if (e.pid === pid && e.type === "dev" && e.dtype === dtype && e.t0 <= now && e.t0 > c) o = e; });
+    var c = closeT(pid), o = null, hid = hubId(pid);
+    S.log.forEach(function (e) { if (e.pid === pid && e.type === "dev" && e.dtype === dtype && e.t0 <= now && e.t0 > c && (e.u == null || e.u === hid)) o = e; });
     return o;
   }
   function hubBatt(p, now) {
@@ -250,8 +252,16 @@
     ph: function () { return { ph: 9.1 }; },
     normal: function (p) { return { "do": r1(p.warn + 2.2), ph: 7.8 }; }
   };
-  function scenario(pid, kind) {
+  function scenario(pid, kind, u) {
     var p = P(pid); if (!p) return;
+    if (u && u !== hub(p).id && p.nodes.some(function (n) { return n.id === u; })) {      // a scenario on one extra device of the pond
+      if (kind === "offline") return silenceUnit(pid, u);
+      if (kind === "online") return resumeUnit(pid, u);
+      if (kind === "battery") return battery(pid, 14, u);
+      if (kind === "tamper") return tamper(pid, "opened", u);
+      if (kind === "moved") return tamper(pid, "moved", u);
+      if (kind === "deviceok") return deviceOKUnit(pid, u);
+    }
     if (kind === "recover") return addWater(pid, null);
     if (SCEN[kind]) return addWater(pid, SCEN[kind](p));
     if (kind === "offline") return silence(pid);
@@ -278,11 +288,26 @@
       S.log.push({ type: "resume", pid: pid, u: hub(p).id, t: resumeT(p, pid) });
     });
   }
-  function battery(pid, pct) {
-    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: hub(p).id, dtype: "batt", pct: pct, t0: cur }); });
+  function battery(pid, pct, u) {
+    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: u || hub(p).id, dtype: "batt", pct: pct, t0: cur }); });
   }
-  function tamper(pid, k) {
-    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: hub(p).id, dtype: "tamper", k: k, t0: cur }); });
+  function tamper(pid, k, u) {
+    mutate(function () { var p = P(pid); S.log.push({ type: "dev", pid: pid, u: u || hub(p).id, dtype: "tamper", k: k, t0: cur }); });
+  }
+  /* one extra device goes quiet / comes back / is fixed. The pond's water status never changes: only that device's own alert opens or closes. */
+  function silenceUnit(pid, u) {
+    mutate(function () { var ev = silEvents(pid, u), last = ev[ev.length - 1]; if (last && last.type === "stopat") return; S.log.push({ type: "stopat", pid: pid, u: u, t: cur - 1 }); });
+  }
+  function resumeUnit(pid, u) {
+    mutate(function () { var ev = silEvents(pid, u), last = ev[ev.length - 1]; if (!last || last.type === "resume") return; S.log.push({ type: "resume", pid: pid, u: u, t: cur - 0.5 }); });
+  }
+  function deviceOKUnit(pid, u) {
+    mutate(function () {
+      S.log = S.log.filter(function (e) { return !(e.pid === pid && e.type === "dev" && e.u === u && e.t0 >= cur); });
+      S.log.push({ type: "devclose", pid: pid, u: u, t: cur - 0.25 });
+      var ev = silEvents(pid, u), last = ev[ev.length - 1];
+      if (last && last.type === "stopat") S.log.push({ type: "resume", pid: pid, u: u, t: cur - 0.5 });
+    });
   }
   function deviceOK(pid) {
     mutate(function () {
@@ -422,6 +447,15 @@
   function setUI(o) { mutate(function () { S.ui = S.ui || {}; for (var k in o) S.ui[k] = o[k]; }, "ui"); }
 
   /* ---------- lifecycle ---------- */
+  /* a pond created in the admin after the page loaded (core/setup.js): register it like the seeded ones */
+  function addPond(p) {
+    if (!PG || byId[p.id]) return;
+    PG.PONDS.indexOf(p) < 0 && PG.PONDS.push(p);
+    byId[p.id] = p; var h = p.nodes[0];
+    B[p.id] = { seen: h.seen, batt: h.batt, since: 0, tamper: null };
+    wcache = null;
+  }
+  function refreshLocal() { wcache = null; refresh(); emit("state"); }
   function init(pg) {
     if (PG) return;
     PG = pg;
@@ -459,6 +493,6 @@
     sendMessage: sendMessage, msgs: function () { return S.msgs; }, markRead: markRead, readAt: function (id) { return S.reads[id]; }, recipients: recipients,
     ui: function () { return S.ui || {}; }, setUI: setUI,
     sel: function () { return S.sel; }, setSel: function (pid) { mutate(function () { S.sel = pid; }, "sel"); },
-    pond: P, base: base
+    pond: P, base: base, addPond: addPond, refreshLocal: refreshLocal
   };
 })(window);
