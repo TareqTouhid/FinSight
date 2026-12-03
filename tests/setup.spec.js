@@ -25,8 +25,23 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await pg.goto(BASE + "admin/index.html#/farmers"); await pg.waitForSelector("#fn");
   const name = "Test Farmer " + Date.now() % 1000;
   await pg.fill("#fn", name); await pg.click("form[data-su-form=farmer] button[type=submit]"); await settle();
-  ok("S3 farmer profile opens after registering", /#\/farmer\//.test(await pg.evaluate(() => location.hash)));
-  ok("S3 profile shows the farmer name", (await pg.textContent("#main")).indexOf(name) >= 0);
+  ok("S3 farmer details open after registering", /#\/farmer\//.test(await pg.evaluate(() => location.hash)));
+  ok("S3 details open in the side drawer with the farmer name", await pg.evaluate(n => { const d = document.getElementById("drawer"); return d.classList.contains("on") && d.querySelector("#drawerTitle").textContent === n; }, name));
+  ok("S3 the Farmers table stays visible behind the drawer", await pg.evaluate(n => { const t = document.querySelector("#sufb"); return !!t && t.textContent.indexOf(n) >= 0 && t.getBoundingClientRect().width > 0; }, name));
+  ok("S3 there is no 'All farmers' back link", (await pg.textContent("body")).indexOf("\u2190 All farmers") < 0);
+  const dw = await pg.evaluate(() => document.getElementById("drawer").getBoundingClientRect().width);
+  ok("S3 drawer is at most 520px wide", dw > 300 && dw <= 521, String(dw));
+  ok("S3 focus moves into the drawer (close button)", await pg.evaluate(() => document.activeElement && document.activeElement.classList.contains("x") && document.getElementById("drawer").contains(document.activeElement)));
+  await pg.keyboard.press("Escape"); await settle();
+  ok("S3 Escape closes the drawer and returns to the Farmers page", await pg.evaluate(() => !document.getElementById("drawer").classList.contains("on") && /#\/farmers$/.test(location.hash)));
+  await pg.click("#sufb tr[data-farmer]:first-child td:nth-child(2)"); await settle();
+  ok("S3 clicking anywhere on a farmer row opens the drawer", await pg.evaluate(() => document.getElementById("drawer").classList.contains("on") && /#\/farmer\//.test(location.hash)));
+  await pg.click("#scrim", { position: { x: 20, y: 200 } }); await settle();
+  ok("S3 the scrim closes the drawer", await pg.evaluate(() => !document.getElementById("drawer").classList.contains("on")));
+  await pg.click("#sufb a[data-fopen]"); await settle(); await pg.click("#drawer .x"); await settle();
+  ok("S3 closing returns focus to the farmer's row link", await pg.evaluate(() => document.activeElement && document.activeElement.matches("a[data-fopen]")));
+  await pg.goto(BASE + "admin/index.html#/farmer/" + (await pg.evaluate(() => FinSightSetup.farmers()[0].id))); await pg.waitForSelector("#drawer.on"); await settle();
+  ok("S3 a direct link to a farmer opens the drawer over the Farmers page", await pg.evaluate(() => !!document.querySelector("#sufb") && document.getElementById("drawer").classList.contains("on")));
 
   /* S4: validation on the farmer form */
   await pg.goto(BASE + "admin/index.html#/farmers"); await pg.waitForSelector("#fp");
@@ -40,7 +55,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await pg.click("form[data-su-form=pond] button[type=submit]"); await settle();
   const pid = await pg.evaluate(() => document.querySelector("[data-pondblock]").dataset.pondblock);
   ok("S5 pond is created", /^PD-/.test(pid), pid);
-  ok("S5 an unmonitored pond says it has no devices yet", /No devices yet/.test(await pg.textContent("#main")));
+  ok("S5 an unmonitored pond says it has no devices yet", /No devices yet/.test(await pg.textContent("#drawer")));
+  ok("S5 the Add pond and Add device forms live inside the drawer", await pg.evaluate(() => !!document.querySelector("#drawer form[data-su-form=pond]") && !!document.querySelector("#drawer form[data-su-form=device]")));
   /* device 1: demo photo */
   await pg.selectOption("#dn-" + pid, "Main sensor"); await pg.selectOption("#ds-" + pid, "north");
   await pg.click("button[data-su-act=demo-coords]"); await pg.click("button[data-su-act=demo-photo]");

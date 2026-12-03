@@ -923,3 +923,8 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
   .su-dev{flex-direction:column}
   .gate-card{padding:var(--sp-4)}
 }
+
+/* Farmer details drawer: spacing comes from the drawer's grid gap, and the whole Farmers row opens it */
+.detail .su-card{margin-bottom:0}
+.su-sec{margin:var(--sp-2) 0 calc(var(--sp-2) * -1);color:var(--heading)}
+tbody tr[data-fopen]{cursor:pointer}
