@@ -209,8 +209,6 @@ function tblRows(pts,o){var rows=[],map={};
 function tblHtml(pts,o,id){var u=o.par.u?" ("+o.par.u+")":"",rows=tblRows(pts,o),per={hour:"Hour",day:"Day",week:"Week",month:"Month"}[o.ri.mode];
  return '<div class="tw simple" id="tbl-'+id+'" data-keep="tbl-'+id+'" tabindex="0" role="region" aria-label="Data table: '+esc(o.par.full)+', '+esc(o.ri.label)+', scrollable"><table><thead><tr><th>'+per+'</th><th class="num">Lowest'+u+'</th><th class="num">Average'+u+'</th><th class="num">Highest'+u+'</th></tr></thead><tbody>'+
   rows.map(function(r){return r.n?'<tr><td>'+r.l+'</td><td class="num">'+fv(o.key,r.mn)+'</td><td class="num">'+fv(o.key,r.s/r.n)+'</td><td class="num">'+fv(o.key,r.mx)+'</td></tr>':'<tr><td>'+r.l+'</td><td class="num muted" colspan="3">No data</td></tr>'}).join("")+'</tbody></table></div>'}
-var TBL={dr:false,hr:false};
-function tblBtn(id){return '<button type="button" class="tbtn tblbtn" data-tbl="'+id+'" aria-expanded="'+TBL[id]+'" aria-controls="tbl-'+id+'">'+ic("list","s16")+(TBL[id]?"Hide data table":"Show data table")+'</button>'}
 function smooth(pts){var f=function(n){return n.toFixed(1)};
  if(pts.length<3)return "M"+pts.map(function(q){return f(q[0])+","+f(q[1])}).join("L");
  var d="M"+f(pts[0][0])+","+f(pts[0][1]);
@@ -475,7 +473,7 @@ function viewHistory(){var ps=hFiltered(),ri=rinfo(RS.hr),key=HF.param,par=PAR[k
   var rows=ps.map(function(p,i){var L=lists[i],q=L.filter(function(x){return x.n}),s=0,c=0,mn=1e9,mx=-1e9;q.forEach(function(x){s+=x.avg*x.n;c+=x.n;if(x.min<mn)mn=x.min;if(x.max>mx)mx=x.max});return {p:p,n:c,avg:c?s/c:null,mn:mn,mx:mx,out:outCount(p,key,L)}});
   rows.sort(function(a,b){return key==="do"?(a.n?a.mn:99)-(b.n?b.mn:99):a.p.idx-b.p.idx});
   var pg=pgr("hpage",HP,rows.length,HPER,"ponds"),oh=key==="do"?"Periods below warn level":key==="ph"?"Periods outside 6.5–8.5":null;
-  body='<div class="card chart-card" style="margin-top:var(--sp-4)"><h2>'+esc(par.full)+(par.u?' ('+par.u+')':'')+'</h2><div class="muted small" style="margin:0 0 var(--sp-2)">'+esc(ttl)+'</div>'+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p>'+tblBtn("hr")+(TBL.hr?tblHtml(pts,o,"hr"):"")+'<div class="chnote">Hatched = no data.</div></div>'+
+  body='<div class="card chart-card" style="margin-top:var(--sp-4)"><h2>'+esc(par.full)+(par.u?' ('+par.u+')':'')+'</h2><div class="muted small" style="margin:0 0 var(--sp-2)">'+esc(ttl)+'</div>'+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p>'+tblHtml(pts,o,"hr")+'<div class="chnote">Hatched = no data.</div></div>'+
    '<div class="tcard" style="margin-top:var(--sp-4)"><div class="tc-h"><h2>Ponds in this view</h2><span class="muted">'+rows.length+(key==="do"?" · lowest reading first":"")+'</span></div><div class="tw simple" data-keep="hw" tabindex="0" role="region" aria-label="Ponds in the history view, scrollable table"><table><thead><tr><th>Pond</th><th>District</th><th>Status</th><th class="num">Lowest</th><th class="num">Average</th><th class="num">Highest</th>'+(oh?'<th class="num">'+oh+'</th>':"")+'</tr></thead><tbody>'+
    rows.slice(pg.from,pg.to).map(function(r){var p=r.p;return '<tr><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(speciesLine(p))+'</div></td><td>'+p.district+'</td><td>'+chip(p.state)+'</td>'+
     (r.n?'<td class="num">'+fv(key,r.mn)+'</td><td class="num">'+fv(key,r.avg)+'</td><td class="num">'+fv(key,r.mx)+'</td>'+(oh?'<td class="num">'+r.out+' of '+lists[0].length+' '+pUnit(ri.bk)+'</td>':""):'<td class="num muted" colspan="'+(oh?4:3)+'">No data</td>')+'</tr>'}).join("")+'</tbody></table></div>'+pg.html+'</div>'}
@@ -631,7 +629,7 @@ function detailBody(p){
  var chartCard='<div class="card chart-card"><div class="hd"><h3>Water Quality Trend</h3>'+
   '<select class="mini" id="fparam" aria-label="Parameter">'+Object.keys(PAR).map(function(k){return '<option value="'+k+'"'+(F.param===k?" selected":"")+'>'+PAR[k].l+(PAR[k].u?" ("+PAR[k].u+")":"")+'</option>'}).join("")+'</select>'+
   (d==null?"":'<span class="chg'+cc+'" title="Change from the start to the end of the selected range">'+ic(dir,"s14")+(d>0?"+":"")+d+' '+par.u+' ('+ri.short+')</span>')+'</div>'+
-  rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
+  rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblHtml(pts,o,"dr")+'</div>';
  
  var note='<div class="card note"><div class="nic">'+ic("pulse","s24")+'</div><div class="nt"><h3>Monitoring note</h3><p>'+esc(shortNote(p))+'</p></div><button class="nbtn" data-more aria-expanded="'+F.more+'">'+(F.more?"Hide details":"View details")+'</button></div>';
  var h=mets+chartCard+todoCard(p)+followCard(p)+AdminSetup.devicesCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
@@ -665,7 +663,7 @@ function showDrawer(id){var d=$("#drawer"),was=drawerId;drawerId=id;F.sel=id;ren
  var x=$(".x",d);(x||d).focus({preventScroll:true})}
 function hideDrawer(){var id=drawerId;if(!id)return;drawerId=null;F.sel=null;var d=$("#drawer");d.classList.remove("on");d.setAttribute("aria-hidden","true");$("#scrim").classList.remove("on");lockPage(false);restoreFocus(id)}
 function closeDrawer(){if(!drawerId)return;if(pushed&&history.length>1)history.back();else location.hash="#/"+under}
-function dkey(a){if(a.id)return "#"+a.id;if(a.classList.contains("x"))return ".x";var as=["data-param","data-more","data-ack","data-toast","data-rng","data-tbl","data-fucall","data-fuout"];
+function dkey(a){if(a.id)return "#"+a.id;if(a.classList.contains("x"))return ".x";var as=["data-param","data-more","data-ack","data-toast","data-rng","data-fucall","data-fuout"];
  for(var i=0;i<as.length;i++){var v=a.getAttribute(as[i]);if(v!=null)return a.tagName.toLowerCase()+"["+as[i]+'="'+(window.CSS&&CSS.escape?CSS.escape(v):v)+'"]'}return null}
 function renderDrawer(){var p=P.filter(function(x){return x.id===drawerId})[0];if(!p)return;var d=$("#drawer"),sc=d.scrollTop,a=document.activeElement,key=a&&d.contains(a)?dkey(a):null;
  d.innerHTML=drawerInner(p);
@@ -702,7 +700,7 @@ function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",fm=h
  $$("[data-r]").forEach(function(a){var on=a.dataset.r===r||(r==="farmer"&&a.dataset.r==="farmers");a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["farmers","messages","devices","species","history","changelog"].indexOf(r)>=0);closeMore();
  if(pnd)showDrawer(pnd.id);else hideDrawer()}
-function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-tbl","data-df","data-prot"];
+function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-df","data-prot"];
  for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}
  var al=f.getAttribute("aria-label"),hr=f.tagName==="A"?f.getAttribute("href"):null;if(hr)return 'a[href="'+hr.replace(/"/g,"")+'"]';if(al&&al.indexOf('"')<0)return f.tagName.toLowerCase()+'[aria-label="'+al+'"]';return null}
 function hcOn(){return document.documentElement.dataset.contrast==="high"}
@@ -761,7 +759,6 @@ document.addEventListener("click",function(e){var t=e.target,el;
  if((el=t.closest(".tip"))){el.classList.toggle("show");el.classList.remove("dismissed");placeTip(el);return}
  if(t.closest("#drawer .x")||t.id==="scrim"){closeDrawer();return}
  if((el=t.closest("[data-rng]"))){var Rg=RS[el.dataset.rc];Rg.range=el.dataset.rng;if(Rg.range==="custom"&&!Rg.from){Rg.from=isoD(-13);Rg.to=isoD(0)}if(el.dataset.rc==="dr")renderDrawer();else render(true);return}
- if((el=t.closest("[data-tbl]"))){TBL[el.dataset.tbl]=!TBL[el.dataset.tbl];if(el.dataset.tbl==="dr")renderDrawer();else render(true);return}
  if((el=t.closest("[data-kdev]"))){F.dev=el.dataset.kdev;F.state="all";F.prot="all";F.page=1;location.hash="#/ponds";return}
  if((el=t.closest("[data-prot]"))){F.prot=el.dataset.prot;F.state="all";F.dev="all";F.page=1;location.hash="#/ponds";return}
  if((el=t.closest("[data-df]"))){DF.fresh=DF.fresh===el.dataset.df?"all":el.dataset.df;DF.page=1;render(true);return}
