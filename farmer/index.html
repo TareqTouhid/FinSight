@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="../core/tokens.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600&display=swap">
-<script>try{var t=JSON.parse(localStorage.getItem("fs21-theme")||'"auto"');document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var l=JSON.parse(localStorage.getItem("fs21-lang")||'"en"');document.documentElement.lang=l}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem("fs21-theme")||'"light"');document.documentElement.dataset.theme=t==="dark"?"dark":"light";var l=JSON.parse(localStorage.getItem("fs21-lang")||'"en"');document.documentElement.lang=l}catch(e){}</script>
 <style>
 /* ==========================================================================
    FinSight Farmer V21 (freeze candidate: V20 design, hierarchy / Bangla / edge-case corrections only)
@@ -603,7 +603,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 var mem={};
 var store={get:function(k,d){try{var v=localStorage.getItem("fs21-"+k);return v==null?(k in mem?mem[k]:d):JSON.parse(v)}catch(e){return k in mem?mem[k]:d}},
  set:function(k,v){mem[k]=v;try{localStorage.setItem("fs21-"+k,JSON.stringify(v))}catch(e){}}};
-var lang=store.get("lang","en"),theme=store.get("theme","light");(function(){var u=window.FinSightCore.ui();if(u.lang)lang=u.lang;if(u.theme)theme=u.theme;if(theme!=="light"&&theme!=="dark"){theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";store.set("theme",theme)}})();
+var lang=store.get("lang","en"),theme=store.get("theme","light");(function(){var u=window.FinSightCore.ui();if(u.lang)lang=u.lang;if(u.theme)theme=u.theme;if(theme!=="light"&&theme!=="dark"){theme="light";store.set("theme",theme)}})();
 var prefs=store.get("prefs",{warnApp:true,warnSms:true,watchApp:true,watchSms:false});
 var sel=store.get("sel","PD-103"),range=store.get("range","7d"),trendKey=store.get("trend","do");
 var readMsgs=store.get("read",{}),acks=store.get("acks",{}),drafts=store.get("drafts",[]);
@@ -1263,7 +1263,7 @@ function homeHeader(){var un=unread();return '<header class="top" id="hdr"><img 
  '<a class="inbox quiet" href="#/messages" aria-label="'+esc(L("বার্তা","Messages")+(un?", "+N(un)+L(" টি অপঠিত"," unread"):""))+'">'+ic("msg","s24")+(un?'<span class="cnt" aria-hidden="true">'+N(un)+'</span>':'')+'</a>'+
  '<a class="inbox quiet" href="#/alerts" aria-label="'+esc(L("সতর্কবার্তা","Alerts")+(openCount()?", "+N(openCount())+L(" টি চলমান সমস্যা"," active alerts"):""))+'">'+ic("bell","s24")+(openCount()?'<span class="cnt" aria-hidden="true">'+N(openCount())+'</span>':'')+'</a>'+
  '<a class="logo-btn" href="#/settings" aria-label="'+esc(L("সেটিংস","Settings"))+'"><img class="logo-l" src="'+window.FS_IMG.logoL+'" alt=""><img class="logo-d" src="'+window.FS_IMG.logoD+'" alt=""></a></header>'}
-function applyTheme(){var t=theme==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):theme;document.documentElement.dataset.theme=t;
+function applyTheme(){var t=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=t;
  var m=$('meta[name=theme-color]');if(m){var c=getComputedStyle(document.documentElement).getPropertyValue("--bar").trim();if(c)m.content=c}}
 function applyLang(){document.documentElement.lang=lang;document.title="FinSight Farmer – simulator demo"}
 var focusNext=false;
@@ -1300,7 +1300,6 @@ var toastT;function toast(t){var e=$("#toast");e.textContent=t;e.hidden=false;cl
 window.addEventListener("hashchange",function(){prevRoute=curRoute;curRoute=route();focusNext=true;render()});
 curRoute=route();
 window.addEventListener("resize",drawCharts);
-if(matchMedia("(prefers-color-scheme: dark)").addEventListener)matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){if(theme==="auto")applyTheme()});
 document.addEventListener("toggle",function(ev){var d=ev.target;if(d&&d.matches&&d.matches("details[data-d]"))OPEN[d.dataset.d]=d.open},true);
 document.addEventListener("click",function(ev){var t=ev.target.closest("button");if(!t)return;
  if(t.dataset.range){range=t.dataset.range;store.set("range",range);render();var q=document.querySelector('[data-range="'+range+'"]');if(q)q.focus();return}

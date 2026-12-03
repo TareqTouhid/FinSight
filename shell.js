@@ -173,7 +173,7 @@
   });
   function applyUI() {
     var u = Core.ui(), t = u.theme;
-    if (t === "auto" || !t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    if (t !== "dark") t = "light";
     document.documentElement.dataset.theme = t;
     $("#sxThemeLbl").textContent = t === "dark" ? "Light" : "Dark";
     $$(".sx-seg [data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === (u.lang || "en"))); });
