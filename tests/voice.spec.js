@@ -139,6 +139,18 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const del = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
   ok("V7 admin then shows Delivered", del && del.Delivered === "Delivered", JSON.stringify(del));
 
+  /* ---------- no signal freezes the whole farmer screen at the last received moment ---------- */
+  await pg.evaluate(() => FinSightCore.setOffline(true)); await settle(600);
+  const fzA = await Fm().evaluate(() => { FS21.render(); const d = FS21.dataSeries("PD-103", "24h"); return { to: d.to, last: d.raw.length ? d.raw[d.raw.length - 1].t : null, at: FinSightCore.net().at, banner: (document.querySelector("#main .netbar") || {}).innerText, tiles: document.querySelector("#main .mets") && document.querySelector("#main .mets").innerText }; });
+  await pg.evaluate(() => FinSightCore.advance(90)); await settle(900);
+  const fzB = await Fm().evaluate(() => { FS21.render(); const d = FS21.dataSeries("PD-103", "24h"); return { to: d.to, last: d.raw.length ? d.raw[d.raw.length - 1].t : null, now: FinSightCore.now(), banner: (document.querySelector("#main .netbar") || {}).innerText, tiles: document.querySelector("#main .mets") && document.querySelector("#main .mets").innerText }; });
+  ok("V7b chart range and newest reading stay frozen while the clock moves on", fzA.to === fzB.to && fzA.last === fzB.last && fzB.now > fzB.to + 60, JSON.stringify([fzA, fzB]));
+  ok("V7b the No signal bar shows when the last readings were received", /last readings received/.test(fzB.banner || "") && fzA.banner === fzB.banner, JSON.stringify([fzA.banner, fzB.banner]));
+  ok("V7b pond tiles do not change either", fzA.tiles === fzB.tiles, JSON.stringify([fzA.tiles, fzB.tiles]));
+  await pg.evaluate(() => FinSightCore.setOffline(false)); await settle(900);
+  const fzC = await Fm().evaluate(() => { FS21.render(); return FS21.dataSeries("PD-103", "24h").to === FinSightCore.now(); });
+  ok("V7b readings catch up when the signal returns", fzC === true);
+
   /* ---------- farmer offline AFTER receiving: replay still works; the play reaches admin only when back online ---------- */
   await pg.waitForTimeout(700);
   const dl = await Fm().evaluate(() => Object.keys(FS21.voice.AUD.blobs));

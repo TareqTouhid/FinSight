@@ -607,7 +607,9 @@ var lang=store.get("lang","en"),theme=store.get("theme","light");(function(){var
 var prefs=store.get("prefs",{warnApp:true,warnSms:true,watchApp:true,watchSms:false});
 var sel=store.get("sel","PD-103"),range=store.get("range","7d"),trendKey=store.get("trend","do");
 var readMsgs=store.get("read",{}),acks=store.get("acks",{}),drafts=store.get("drafts",[]);
-var SIM=Core.engine(),st=SIM.st;   /* one shared engine: clock, scenario log, stocking changes and incidents live in the core */
+var SIM=Core.engine(),st=SIM.st;
+/* with no signal the phone cannot get newer readings: the whole screen (status, tiles, charts, ages) is frozen at the moment the signal was lost */
+SIM.now=function(){return Core.offline()&&Core.net()?Math.min(Core.net().at,Core.now()):Core.now()};   /* one shared engine: clock, scenario log, stocking changes and incidents live in the core */
 var scen=store.get("scen",{w:"live",h:"live",s:"live",mix:"base"});
 function persistSim(){SIM.cache={};SIM.pc={}}
 function L(bn,en){return lang==="bn"?bn:en}
@@ -840,7 +842,7 @@ function playVoice(id){var x=voiceList().filter(function(v){return v.i.id===id})
  unlockAudio();stopVoice();var d=tone(x.c);
  if(x.c!=="urgent"){AUD.last={id:id,via:"tone"};return true}
  AUD.id=id;AUD.timer=setTimeout(function(){startClip(x.i)},d*1000);render();return true}
-function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+'</b>'+esc(L("এই ফোনে আগে আসা বার্তা ও ভয়েস ক্লিপ কাজ করছে। নতুন সতর্কবার্তা ও পুকুরের অবস্থা পুরোনো হতে পারে।","Alerts already on this phone and their voice clips still work. New alerts will not arrive, and pond status may be out of date."))+'</div></div>':''}
+function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+' · '+esc(L("শেষ মাপ পাওয়া গেছে ","last readings received ")+when(SIM.now()))+'</b>'+esc(L("এই ফোনে আগে আসা বার্তা ও ভয়েস ক্লিপ কাজ করছে। মাপ, অবস্থা ও চার্ট ওই সময়েই থেমে আছে, নতুন সতর্কবার্তা আসবে না।","Alerts already on this phone and their voice clips still work. Readings, status and charts are frozen at that time, and new alerts will not arrive."))+'</div></div>':''}
 function vcard(x){var i=x.i,e=x.e,p=e.p,urg=x.c==="urgent",a=ackOf(i),h=Core.heardOf(i.id),off=Core.offline(),pl=AUD.id===i.id,
  hl=pondName(p)+": "+incName(i),id=i.id,clip=urg;
  var say=urg?'<span class="vsay" lang="bn">'+esc(clipBn(i))+'</span>'+(lang==="en"?'<span class="vgloss">'+esc(clipEn(i))+'</span>':''):'<span class="vsay">'+esc(todo(incAct(i),e))+'</span>';
