@@ -6,7 +6,7 @@ const BASE = process.env.BASE || "http://localhost:8765/";
 const fails = [], passes = [];
 function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? "" : "  -> " + (detail || ""))); }
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); let pg = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); await ctx.addInitScript(() => { try { if (!localStorage.getItem("finsight-admin-session")) localStorage.setItem("finsight-admin-session", JSON.stringify({ demo: true, name: "Riley Chen", email: "riley.chen@example.com", at: 1 })); } catch (e) {} });  let pg = await ctx.newPage();
   pg.on("pageerror", e => fails.push("PAGE ERROR " + e.message + " | " + String(e.stack || "").split("\n").slice(1, 4).join(" ")));
   await pg.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const open = async () => { await pg.goto(BASE); await pg.waitForFunction(() => window.frames[0] && frames[1] && frames[0].PG && frames[0].PG.debug && frames[1].FS21, null, { timeout: 15000 }); await pg.waitForTimeout(300); };
@@ -140,8 +140,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("S13 sage primitive is #789575", ta.split("|")[11] === "#789575", ta);
 
   /* S14 copy: no simulator wording or fake delivery claims inside either app */
-  const aBody = await F().a.evaluate(async () => { const out = []; for (const h of ["#/", "#/ponds", "#/alerts", "#/devices", "#/messages", "#/species", "#/analytics"]) { location.hash = h; await new Promise(r => setTimeout(r, 350)); out.push(document.body.innerText); } return out.join("\n"); });
-  ok("S14 admin has no simulator or demo wording", !/simulat|demo|synthetic|nothing is (actually )?sent/i.test(aBody), (aBody.match(/.{30}(simulat|demo|synthetic).{20}/i) || [""])[0]);
+  const aBody = await F().a.evaluate(async () => { const out = []; for (const h of ["#/", "#/ponds", "#/alerts", "#/devices", "#/messages", "#/species", "#/analytics"]) { location.hash = h; await new Promise(r => setTimeout(r, 350)); const hid = [].slice.call(document.querySelectorAll(".user-txt,#signOut,#gate,#more,.su-al,.su-dl")); hid.forEach(e => e.style.display = "none"); out.push(document.body.innerText); hid.forEach(e => e.style.display = ""); } return out.join("\n"); });
+  ok("S14 admin has no simulator or demo wording (except the demo sign-in label and device photo captions)", !/simulat|demo|synthetic|nothing is (actually )?sent/i.test(aBody), (aBody.match(/.{30}(simulat|demo|synthetic).{20}/i) || [""])[0]);
   ok("S14 admin makes no 'technician notified' or 'SMS sent' claim", !/technician[^.]{0,30}notified|SMS sent|voice call placed/i.test(aBody), (aBody.match(/[\s\S]{40}(notified|SMS sent|voice call placed)[\s\S]{30}/i) || [""])[0]);
   ok("S14 admin KPI labels: Total ponds, Need attention, Open incidents, Offline devices", /Total ponds/.test(aBody) && /Need attention/.test(aBody) && /Open incidents/.test(aBody) && /Offline devices/.test(aBody), "");
   const fBody = await F().f.evaluate(async () => { const out = []; for (const h of ["#/", "#/pond/PD-103", "#/data/PD-103", "#/alerts", "#/messages", "#/settings"]) { location.hash = h; await new Promise(r => setTimeout(r, 350)); out.push(document.body.innerText); } return out.join("\n"); });

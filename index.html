@@ -42,6 +42,8 @@
         <h2 id="hPond">Pond</h2>
         <label class="sx-lbl" for="sxPond">Choose a pond to change</label>
         <select id="sxPond"></select>
+        <label class="sx-lbl" for="sxDev">Device for device scenarios</label>
+        <select id="sxDev"></select>
         <div class="sx-live" id="sxLive" aria-live="polite"></div>
         <div class="sx-row"><button type="button" class="btn sm" id="sxShowAdmin">Show in admin</button><button type="button" class="btn sm" id="sxShowFarmer">Show in farmer app</button></div>
       </section>
@@ -62,6 +64,7 @@
           <button type="button" class="btn sx-ok" data-scen="deviceok">Device OK</button>
         </div>
         <div class="sx-row"><button type="button" class="btn sm" data-scen="recover">Back to the normal daily cycle</button><button type="button" class="btn sm" id="sxResetPond">Clear this pond</button></div>
+        <div class="sx-row"><button type="button" class="btn sm" id="sxClearSetup">Clear setup data</button></div>
       </section>
 
       <section class="sx-card" aria-labelledby="hNet">
@@ -118,6 +121,7 @@
   </main>
 </div>
 <script src="data/data.js"></script>
+<script src="core/setup.js"></script>
 <script src="core/sim-core.js"></script>
 <script src="core/engine.js"></script>
 <script src="shell.js"></script>

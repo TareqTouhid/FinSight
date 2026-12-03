@@ -368,11 +368,11 @@ function recResp(r){var i=r.i,p=r.p,rev=Core.incRevOf(i),far=Core.incAckOf(i),w=
  return a+(w?(far?" · farmer has seen it":pendingDelivery(i)?" · pending delivery to the farmer's phone":" · farmer has not seen it yet"):"")}
 function alertRow(r){var p=r.p,i=r.i;
  return '<tr data-arow="'+p.id+'" data-ainc="'+i.id+'" tabindex="0"><td><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+esc(p.upazila+", "+p.district)+'</div></td>'+
- '<td class="c-al">'+esc(recIssue(r))+'<div class="psub">'+i.id+'</div></td><td>'+recChip(i)+'</td><td>'+esc(recResp(r))+'</td>'+
+ '<td class="c-al">'+esc(recIssue(r))+'<div class="psub">'+i.id+'</div><div class="su-al">'+AdminSetup.devLine(p,i,fuWhen(i.start))+'</div></td><td>'+recChip(i)+'</td><td>'+esc(recResp(r))+'</td>'+
  '<td class="c-ak">'+kebab(p,Core.incNeedsReview(i)&&!i.recovering,i.id)+'</td></tr>'}
 function alertCard(r){var p=r.p,i=r.i;
  return '<div class="acard" data-pond="'+p.id+'"><div class="ah"><div><button class="pname" data-pond="'+p.id+'">'+p.id+'</button><div class="psub">'+esc(p.farmer)+' · '+p.upazila+', '+p.district+'</div></div>'+kebab(p,Core.incNeedsReview(i)&&!i.recovering,i.id)+'</div>'+
- '<div class="af2"><div><span class="fl">Issue</span><span class="fv">'+esc(recIssue(r))+'</span></div><div><span class="fl">Severity</span><span class="fv">'+recChip(i)+'</span></div><div><span class="fl">Response</span><span class="fv">'+esc(recResp(r))+'</span></div></div></div>'}
+ '<div class="af2"><div><span class="fl">Issue</span><span class="fv">'+esc(recIssue(r))+'</span></div><div><span class="fl">Device</span><span class="fv">'+AdminSetup.devLine(p,i,fuWhen(i.start))+'</span></div><div><span class="fl">Severity</span><span class="fv">'+recChip(i)+'</span></div><div><span class="fl">Response</span><span class="fv">'+esc(recResp(r))+'</span></div></div></div>'}
 function alertsTable(list,title){var al=list||activeAlerts(),pages=Math.max(1,Math.ceil(al.length/APER));AP.page=Math.min(Math.max(1,AP.page),pages);
  var from=(AP.page-1)*APER,vis=al.slice(from,from+APER),n=al.length;
  var empty='<tr><td colspan="5" class="emptyrow">No alerts need action right now.</td></tr>';
@@ -561,7 +561,7 @@ function viewSpecies(){var sk=Object.keys(S);
  var mix='<div class="tw simple nw stack" tabindex="0" role="region" aria-label="Mix templates, scrollable table"><table><thead><tr><th>Template</th><th>Main species</th><th>Sets alarm level</th><th>DO warn / critical</th><th class="num">Ponds</th></tr></thead><tbody>'+D.MIXES.map(function(m){var names=m.main.map(function(x){return S[x].en}),full=names.join(", ")+(m.minor?" (+ minor: "+m.minor.map(function(x){return S[x].en}).join(", ")+")":"");
   return '<tr><td data-l="Template"><b>'+m.name+'</b></td><td data-l="Main species">'+(full.length>34?'<span class="lt">'+names.length+' species'+(m.minor?" + minor":"")+'</span>'+tipN("mx-"+m.id,"Species in "+m.name,full):esc(full))+'</td><td data-l="Sets alarm level">'+m.sets+'</td><td data-l="DO warn / critical">'+m.warn+' / '+m.crit+' mg/L</td><td class="num" data-l="Ponds">'+P.filter(function(p){return p.mix===m.id}).length+'</td></tr>'}).join("")+'</tbody></table></div>';
  return head("Species &amp; thresholds")+lib+
- '<h2 style="margin-top:var(--sp-8)">Compared with the research notes (26 Nov)</h2>'+banner("<b>Decided 26 Nov:</b> carps, tilapia and pangas now use the research-note levels (critical 2 mg/L; pangas warn 5, tilapia warn 4). Species not covered by the notes keep the blueprint values. All still pending expert review.")+doc+
+ '<h2 style="margin-top:var(--sp-8)">Compared with the research notes (26 Nov)</h2>'+banner("<b>Surface-layer species only.</b> This prototype lists only Catla, Silver carp and Grass carp (surface and middle water). Their alarm levels are draft values from the research notes (warn 5, critical 2 mg/L) and still need validation by a fisheries expert. Do not use them for real decisions.")+doc+
  '<h2 style="margin-top:var(--sp-8)">Mix templates</h2>'+mix}
 /* ---------- pond detail (right-side drawer at every width) ---------- */
 function pondMap(p){var dots=p.nodes.map(function(n,i){var s=i===0?p.state:(p.state==="critical"&&i===1?"warning":p.offline?"offline":"normal");
@@ -597,7 +597,7 @@ function todoCard(p){if(p.state==="normal")return "";var a=alertType(p),ex=alert
 var FU={open:null};
 var RESPEN={handling:"I'm handling it",caretaker:"Call the caretaker",sensor:"Sensor looks wrong",admin:"Seen by admin"};
 function fuWhen(t){var d=Math.floor(t/1440)-Math.floor(Core.now()/1440);return (d===0?"today ":d===-1?"yesterday ":"")+hh(t)}
-function followable(i){return (i.kind==="water"&&!i.recovering&&recLevel(i)!=="watch")||(i.kind==="device"&&i.dev==="offline"&&i.role==="hub")}
+function followable(i){return (i.kind==="water"&&!i.recovering&&recLevel(i)!=="watch")||(i.kind==="device"&&i.dev==="offline")}
 function pendingDelivery(i){return Core.onPhone(i.pid)&&!Core.recvOf(i.id)}
 function playedSeen(i){var h=Core.heardOf(i.id);return h&&h.synced?h:null}
 function fuStep(k,state,label,txt){return '<li class="fu-s"><span class="fu-k">'+k+'</span><span class="fu-v"><span class="chip '+(state==="ok"?"s-normal":"s-offline")+'">'+esc(label)+'</span> '+esc(txt)+'</span></li>'}
@@ -610,7 +610,7 @@ function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSee
  st+=rev?fuStep("Admin review","ok","Reviewed",fuWhen(rev.at)):fuStep("Admin review","no","Not reviewed","");
  st+=fuStep("Resolved","no",i.recovering?"Recovering":"Open",i.recovering?"confirming readings":"not resolved yet");
  var open=FU.open===i.id,log=calls.length?'<ul class="fu-log" aria-label="Call log">'+calls.slice().reverse().map(function(c){return '<li><b>'+(c.out==="reached"?"Reached":"No answer")+'</b> · '+fuWhen(c.at)+' · simulated call</li>'}).join("")+'</ul>':'<p class="small muted fu-nolog">No calls logged.</p>';
- return '<div class="fu" data-fu="'+esc(i.id)+'"><div class="fu-h"><b>'+esc(recIssue({i:i,p:p}))+'</b><span class="psub">'+esc(i.id)+'</span></div>'+
+ return '<div class="fu" data-fu="'+esc(i.id)+'"><div class="fu-h"><b>'+esc(recIssue({i:i,p:p}))+'</b><span class="psub">'+esc(i.id)+'</span></div><div class="su-al">'+AdminSetup.devLine(p,i,fuWhen(i.start))+'</div>'+
   (!far&&!pendingDelivery(i)?'<p class="small fu-hint">The farmer has not acknowledged this yet. Call the farmer, or send a message.</p>':"")+
   '<ul class="fu-steps">'+st+'</ul>'+
   '<div class="acts"><button class="btn sm" type="button" data-fucall="'+esc(i.id)+'" aria-expanded="'+open+'" aria-controls="fup-'+esc(i.id)+'" aria-label="Call farmer about '+esc(i.id)+'">Call farmer</button></div>'+
@@ -632,7 +632,7 @@ function detailBody(p){
   rangeCtl("dr",RS.dr)+chartH(pts,o)+'<p class="chsum">'+esc(sumTxt(pts,o))+'</p><div class="chnote">Hatched = no data · full readings kept for 1 year, then daily summaries</div>'+tblBtn("dr")+(TBL.dr?tblHtml(pts,o,"dr"):"")+'</div>';
  
  var note='<div class="card note"><div class="nic">'+ic("pulse","s24")+'</div><div class="nt"><h3>Monitoring note</h3><p>'+esc(shortNote(p))+'</p></div><button class="nbtn" data-more aria-expanded="'+F.more+'">'+(F.more?"Hide details":"View details")+'</button></div>';
- var h=mets+chartCard+todoCard(p)+followCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
+ var h=mets+chartCard+todoCard(p)+followCard(p)+AdminSetup.devicesCard(p)+note+freshCard(p)+tamperCard(p)+guardCard(p);
  var ac=actions(p),crit=(p.state==="critical"||p.state==="warning");
  if(ac.length&&(p.state==='critical'||F.more))h+='<div class="card"><h3>Safe first actions</h3><ul style="margin:0;padding-left:var(--sp-5)">'+ac.map(function(a){return "<li>"+a+"</li>"}).join("")+'</ul><div class="muted small" style="margin-top:var(--sp-2)">No chemical dosing advice until approved by an expert.</div>'+(crit?'<div style="margin-top:var(--sp-3);display:flex;gap:var(--sp-2);flex-wrap:wrap"><button class="btn sm" data-ack="'+p.id+'"'+(p.ack?" disabled":"")+'>I\'m handling it</button><button class="btn sm" data-toast="Calling caretaker '+esc(p.caretaker)+' (demo)">Call caretaker</button><button class="btn sm" data-toast="Marked: sensor looks wrong (demo)">Sensor looks wrong</button></div>':"")+'</div>';
  if(F.more){
@@ -674,31 +674,31 @@ function trapTab(e){var d=$("#drawer"),f=$$('a[href],button:not([disabled]),sele
  if(e.shiftKey&&i===0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}
 (function(){var d=$("#drawer");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-labelledby","drawerTitle");d.removeAttribute("aria-label");d.tabIndex=-1})();
 /* ---------- chrome: rail, bottom nav, header ---------- */
-var NAV=[{r:"overview",l:"Overview",i:"dash"},{r:"ponds",l:"Ponds",i:"fish"},{r:"history",l:"History",i:"cal"},{r:"species",l:"Species & thresholds",i:"bars"},{r:"devices",l:"Devices & field work",i:"router"},{r:"alerts",l:"Alerts",i:"bell"},{r:"messages",l:"Messages",i:"msg"},{r:"changelog",l:"Change log",i:"list"}];
+var NAV=[{r:"overview",l:"Overview",i:"dash"},{r:"farmers",l:"Farmers",i:"users"},{r:"ponds",l:"Ponds",i:"fish"},{r:"history",l:"History",i:"cal"},{r:"species",l:"Species & thresholds",i:"bars"},{r:"devices",l:"Devices & field work",i:"router"},{r:"alerts",l:"Alerts",i:"bell"},{r:"messages",l:"Messages",i:"msg"},{r:"changelog",l:"Change log",i:"list"}];
 function buildChrome(){
- $("#rail").innerHTML='<a class="rail-logo" href="#/overview" aria-label="FinSight"><img id="railLogoImg" src="assets/finsight-logo-symbol-96.png" alt="FinSight" width="44" height="43"><span class="rl-text" aria-hidden="true">FinSight</span></a><ul class="rail-nav">'+
+ $("#rail").innerHTML='<ul class="rail-nav">'+
   NAV.map(function(n){return '<li><a class="rail-item" href="#/'+n.r+'" data-r="'+n.r+'" data-tip="'+esc(n.l)+'">'+ic(n.i,"s26")+'<span class="lbl">'+esc(n.l)+'</span>'+(n.r==="alerts"?'<b class="count" id="alertCount"></b>':"")+'</a></li>'}).join("")+'</ul>'+
   '<div class="rail-foot"><button class="rail-item small" id="themeBtn" aria-label="Switch light or dark theme" data-tip="Switch light or dark theme"></button><button class="rail-item small" id="railToggle" aria-expanded="false" aria-label="Expand navigation" data-tip="Expand navigation">'+ic("railtoggle","s20")+'<span class="lbl">Collapse</span></button></div>';
  $("#bottomnav").innerHTML='<a href="#/overview" data-r="overview"><span class="pill">'+ic("dash","s24")+'</span>Home</a><a href="#/ponds" data-r="ponds"><span class="pill">'+ic("fish","s24")+'</span>Ponds</a><a href="#/alerts" data-r="alerts"><span class="pill">'+ic("bell","s24")+'</span>Alerts<b class="count" id="alertCount2"></b></a><button id="moreBtn" aria-controls="more" aria-expanded="false"><span class="pill">'+ic("more","s24")+'</span>More</button>';
- $("#more").innerHTML='<a href="#/messages">'+ic("msg")+'Messages</a><a href="#/history">'+ic("cal")+'History</a><a href="#/devices">'+ic("router")+'Devices &amp; field work</a><a href="#/species">'+ic("bars")+'Species &amp; thresholds</a><a href="#/changelog">'+ic("list")+'Change log</a><button data-theme-btn="1">'+ic("moon")+'Switch theme</button>';
+ $("#more").innerHTML='<a href="#/farmers">'+ic("users")+'Farmers</a><a href="#/messages">'+ic("msg")+'Messages</a><a href="#/history">'+ic("cal")+'History</a><a href="#/devices">'+ic("router")+'Devices &amp; field work</a><a href="#/species">'+ic("bars")+'Species &amp; thresholds</a><a href="#/changelog">'+ic("list")+'Change log</a><button data-theme-btn="1">'+ic("moon")+'Switch theme</button><button data-signout="1">'+ic("logout")+'Sign out (demo)</button>';
  $("#searchIcon").innerHTML=ic("search","s20");setThemeIcon();
  var open=false;try{open=localStorage.getItem("aq-rail")==="open"}catch(_){}setRail(open)}
-function setRail(open){$("#app").classList.toggle("rail-open",open);$("#rail").classList.toggle("open",open);var b=$("#railToggle");b.setAttribute("aria-expanded",open);var li=$("#railLogoImg");if(li)li.setAttribute("alt",open?"":"FinSight");var t=open?"Collapse navigation":"Expand navigation";b.setAttribute("aria-label",t);b.setAttribute("data-tip",t);try{localStorage.setItem("aq-rail",open?"open":"closed")}catch(_){}}
+function setRail(open){$("#app").classList.toggle("rail-open",open);$("#rail").classList.toggle("open",open);var b=$("#railToggle");b.setAttribute("aria-expanded",open);var t=open?"Collapse navigation":"Expand navigation";b.setAttribute("aria-label",t);b.setAttribute("data-tip",t);try{localStorage.setItem("aq-rail",open?"open":"closed")}catch(_){}}
 function setThemeIcon(){var dark=document.documentElement.dataset.theme==="dark";$("#themeBtn").innerHTML=ic(dark?"sun":"moon","s20")}
 /* ---------- router ---------- */
-var VIEWS={overview:viewOverview,ponds:viewPonds,history:viewHistory,alerts:viewAlerts,messages:viewMessages,devices:viewDevices,species:viewSpecies,changelog:viewChangelog};
+var VIEWS={farmers:function(){return AdminSetup.viewFarmers()},farmer:function(){return AdminSetup.viewFarmer()},overview:viewOverview,ponds:viewPonds,history:viewHistory,alerts:viewAlerts,messages:viewMessages,devices:viewDevices,species:viewSpecies,changelog:viewChangelog};
 var cur="ponds",lastCur=null,pendingTop=false;
 /* The hash decides what is open: #/<page> shows a page, #/pond/PD-xxx shows the drawer over whichever page was underneath (Ponds when loaded directly). */
-function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",m=h.match(/^pond\/(.+)$/),pnd=m?P.filter(function(x){return x.id===m[1]})[0]:null,r;
- if(m)r=under;else{r=VIEWS[h]?h:"ponds";under=r}
+function route(){closeAM();var h=location.hash.replace(/^#\/?/,"")||"ponds",fm=h.match(/^farmer\/(.+)$/),m=h.match(/^pond\/(.+)$/),pnd=m?P.filter(function(x){return x.id===m[1]})[0]:null,r;
+ if(m)r=under.split("/")[0];else if(fm){AdminSetup.setFarmer(decodeURIComponent(fm[1]));r="farmer";under="farmer/"+fm[1]}else{r=VIEWS[h]?h:"ponds";under=r}
  cur=r;F.sel=pnd?pnd.id:null;
  if(r==="ponds"&&!m){var tq0=$("#topq");if(tq0&&tq0.value!==F.q){F.q=tq0.value;F.page=1}}
  if(pnd&&firstRoute&&r==="ponds"){if(filteredRows().indexOf(pnd)<0){F.state="all";F.district="all";F.species="all";F.q="";var tq=$("#topq");if(tq)tq.value=""}F.jump=true}
  firstRoute=false;if(!pnd)pushed=false;
  render(true);
  if(lastCur!==r||pendingTop){window.scrollTo(0,0);pendingTop=false}lastCur=r;
- $$("[data-r]").forEach(function(a){var on=a.dataset.r===r;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
- var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["messages","devices","species","history","changelog"].indexOf(r)>=0);closeMore();
+ $$("[data-r]").forEach(function(a){var on=a.dataset.r===r||(r==="farmer"&&a.dataset.r==="farmers");a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ var mb=$("#moreBtn");if(mb)mb.classList.toggle("on",["farmers","messages","devices","species","history","changelog"].indexOf(r)>=0);closeMore();
  if(pnd)showDrawer(pnd.id);else hideDrawer()}
 function fkey(f){if(!f||!f.closest||!f.closest("#main")||f===document.body)return null;if(f.id)return "#"+f.id;var as=["data-fk","data-amenu","data-msg","data-open","data-pond","data-kpi","data-go","data-page","data-rng","data-tbl","data-df","data-prot"];
  for(var i=0;i<as.length;i++){var v=f.getAttribute(as[i]);if(v!=null)return f.tagName.toLowerCase()+"["+as[i]+'="'+v+'"]'}
@@ -729,7 +729,7 @@ function tick(kind){minutes=Core.now();syncMsgs();evalAll();$("#clock").textCont
  if(cur!=="messages"&&cur!=="history")render();if(drawerId)renderDrawer()}
 function applyUI(){var u=Core.ui(),t=u.theme;if(t&&t!=="dark")t="light";if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;if($("#themeBtn"))setThemeIcon()}}
 /* ---------- accessibility helpers ---------- */
-var TT={overview:"Overview",ponds:"Ponds",history:"History",alerts:"Alerts",messages:"Messages",devices:"Devices & field work",species:"Species & thresholds",changelog:"Change log"};
+var TT={farmers:"Farmers",farmer:"Farmer",overview:"Overview",ponds:"Ponds",history:"History",alerts:"Alerts",messages:"Messages",devices:"Devices & field work",species:"Species & thresholds",changelog:"Change log"};
 function syncTitle(){var t=TT[cur]||"Ponds";if(cur==="alerts")t+=" ("+activeAlerts().length+")";document.title=(F.sel?F.sel+" – ":"")+t+" – FinSight"}
 /* SVG text and pin hit areas are sized in real pixels: --k is the scale from viewBox units to CSS pixels */
 function fixSvg(root){$$("svg[data-vbw]",root||document).forEach(function(sv){var rc=sv.getBoundingClientRect(),w=rc.width,vb=(sv.getAttribute("viewBox")||"").split(" "),k=w?w/(+sv.getAttribute("data-vbw")):1;if(sv.classList.contains("map")&&vb.length===4&&rc.height)k=Math.min(w/(+vb[2]),rc.height/(+vb[3]));if(!(k>0))k=1;sv.style.setProperty("--k",k.toFixed(3));
@@ -849,6 +849,6 @@ window.addEventListener("resize",function(){closeAM()});
 window.addEventListener("scroll",function(){if(AM.btn&&Date.now()-AM.t>300)closeAM()},true);   /* the 300 ms guard ignores the scroll event that follows scrolling the button into view */
 try{var th=localStorage.getItem("pg-theme");document.documentElement.dataset.theme=th==="dark"?"dark":"light"}catch(_){document.documentElement.dataset.theme="light"}
 try{var hc=localStorage.getItem("aq-contrast");document.documentElement.dataset.contrast=(hc==="high"||hc==="default")?hc:(window.matchMedia&&matchMedia("(prefers-contrast: more)").matches?"high":"default")}catch(_){document.documentElement.dataset.contrast="default"}
-applyUI();buildChrome();syncMsgs();evalAll();$("#clock").textContent=clockTxt();route();Core.subscribe(function(k){if(k==="quiet")return;if(k==="ui"){applyUI();return}tick(k)});Core.startTicker(1000);
+applyUI();buildChrome();AdminSetup.init({esc:esc,ic:ic,head:head,banner:banner,chip:chip,ST:ST,fchip:fchip,fresh:fresh,fmtAge:fmtAge,recLevel:recLevel,toast:toast,render:render});syncMsgs();evalAll();$("#clock").textContent=clockTxt();route();Core.subscribe(function(k){if(k==="quiet")return;if(k==="ui"){applyUI();return}tick(k)});Core.startTicker(1000);
 window.PG.debug={evalAll:evalAll,hist:function(pid,key,range){return buildPts(pById(pid),key,rinfo({range:range}))},obs24:function(pid){return obs24(pById(pid))},coverage:function(pid){var q=pById(pid);return {cov:q.cov,slots:slots24(q),n:obs24(q).length}},filterCount:function(st){var o=F.state;F.state=st;var n=filteredRows().length;F.state=o;return n},counts:counts,alertIds:function(){return activeAlerts().map(function(r){return r.i.id})},offlineDevices:offlineDevices,needAttention:function(){return P.filter(function(p){return attnLevel(p)!==null}).length},state:function(id){var p=P.filter(function(x){return x.id===id})[0];return p?{state:p.state,water:p.water,lastKnown:p.water,offline:!!p.offline,lastObs:p.lastObs,r:p.r,seen:p.nodes[0].seen,batt:p.nodes[0].batt,tamper:p.tamper,ack:p.ack,reviewed:p.ack,farmerSeen:(p.incs||[]).length>0&&p.incs.every(function(i){return !!Core.incAckOf(i)&&!Core.incEscalated(i)}),inc:(p.incs||[]).map(function(x){return x.id}),needAck:(p.needAck||[]).length,recovering:!!p.recovering,since:p.since}:null}};
 })();

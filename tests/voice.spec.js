@@ -6,7 +6,7 @@ const fails = [], passes = [];
 function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? "" : "  -> " + (detail || ""))); }
 (async () => {
   const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
-  const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); const pg = await ctx.newPage();
+  const ctx = await b.newContext({ viewport: { width: 1700, height: 950 } }); await ctx.addInitScript(() => { try { if (!localStorage.getItem("finsight-admin-session")) localStorage.setItem("finsight-admin-session", JSON.stringify({ demo: true, name: "Riley Chen", email: "riley.chen@example.com", at: 1 })); } catch (e) {} });  const pg = await ctx.newPage();
   pg.on("pageerror", e => fails.push("PAGE ERROR " + e.message));
   await pg.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await pg.goto(BASE); await pg.waitForFunction(() => window.frames[0] && frames[1] && frames[0].PG && frames[0].PG.debug && frames[1].FS21, null, { timeout: 15000 });

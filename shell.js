@@ -64,7 +64,16 @@
     PG.PONDS.forEach(function (p) { if (FARM.indexOf(p.id) < 0) h += opt(p); });
     sel.innerHTML = h + "</optgroup>";
     sel.value = Core.sel();
+    buildDevSelect();
   }
+  /* device scenarios (offline, battery, tamper) can target one device on the pond; water scenarios always use the main device */
+  function buildDevSelect() {
+    var d = $("#sxDev"); if (!d) return;
+    var p = Core.pond(Core.sel()), prev = d.value, FS = window.FinSightSetup;
+    d.innerHTML = (p ? p.nodes : []).map(function (n, i) { return '<option value="' + n.id + '">' + (i === 0 ? "Main device" : esc(n.name || n.id)) + (FS && n.side ? " · " + esc(FS.sideLabel(n.side)) + " side" : "") + "</option>"; }).join("");
+    if (prev && d.querySelector('option[value="' + prev + '"]')) d.value = prev;
+  }
+  var DEVSCEN = { offline: 1, online: 1, battery: 1, tamper: 1, deviceok: 1 };
   var SL = [["do", "Dissolved oxygen", "mg/L", 0.5, 12, 0.1], ["ph", "pH", "", 5, 10, 0.1], ["t", "Temperature", "°C", 15, 38, 0.1], ["ec", "EC", "µS/cm", 100, 1200, 10]];
   function buildSliders() {
     $("#sxSliders").innerHTML = SL.map(function (s) {
@@ -131,7 +140,8 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.dataset.net) { Core.setOffline(t.dataset.net === "off"); return; }
-    if (t.dataset.scen) { Core.scenario(Core.sel(), t.dataset.scen); return; }
+    if (t.dataset.scen) { var dv = $("#sxDev"), p0 = Core.pond(Core.sel()), u0 = DEVSCEN[t.dataset.scen] && dv && dv.value && p0 && p0.nodes[0] && dv.value !== p0.nodes[0].id ? dv.value : undefined; Core.scenario(Core.sel(), t.dataset.scen, u0); return; }
+    if (t.id === "sxClearSetup") { if (window.FinSightSetup) window.FinSightSetup.clearAll(); return; }
     if (t.dataset.mode || t.dataset.rate || t.dataset.jump || t.dataset.adv || t.id === "sxPlay") { try { if (t.dataset.mode === "live") sessionStorage.removeItem("sx-manual"); else sessionStorage.setItem("sx-manual", "1"); } catch (x) {} }
     if (t.dataset.mode) { Core.setLive(t.dataset.mode === "live"); return; }
     if (t.dataset.rate) { Core.setRate(t.dataset.rate); return; }
@@ -168,7 +178,9 @@
   Core.subscribe(function (k) {
     if (k === "quiet") return;
     if (k === "ui") { applyUI(); return; }
-    if (k === "sel") $("#sxPond").value = Core.sel();
+    if (k === "sel") { $("#sxPond").value = Core.sel(); buildDevSelect(); }
+    if ($("#sxPond").options.length !== PG.PONDS.length) buildPondSelect();
+    else if ($("#sxDev") && $("#sxDev").options.length !== (Core.pond(Core.sel()) || { nodes: [] }).nodes.length) buildDevSelect();
     refresh();
   });
   function applyUI() {
