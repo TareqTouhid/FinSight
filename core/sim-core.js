@@ -149,6 +149,7 @@
     var w = waterLog(p.id);
     for (var i = 0; i < w.length; i++) {
       var e = w[i];
+      if (e.u) continue;                                   // a water entry for one device only: it never changes the pond-wide signal
       if (t > e.t0) {
         if (e.vals == null) r = baseReading(p, t);
         else { ["do", "ph", "t", "ec"].forEach(function (k) { if (e.vals[k] != null) r[k] = e.vals[k]; }); r.tds = Math.round(r.ec * 0.5); }
@@ -157,11 +158,45 @@
     return r;
   }
 
+  /* ---------- per-device readings ----------
+     Every device has its own four sensors (oxygen, pH, temperature, EC). The pond-wide signal above is the AVERAGE the pond would show with every device reporting.
+     Each device reads that signal plus a small fixed offset of its own (where it sits in the pond). The offsets of one pond add up to zero, so the average of all its devices is exactly
+     the pond signal and the existing stories do not change; a pond with a single device has no offset at all. A scenario can also set one device only (water entry with u). */
+  function unitSeed(id) { var k = 0, i; for (i = 0; i < id.length; i++) k += id.charCodeAt(i) * (i + 1); return k; }
+  function rawOff(id) { var k = unitSeed(id); return { "do": Math.sin(k * 1.7) * .32, ph: Math.cos(k * 2.3) * .08, t: Math.sin(k * 3.1) * .5, ec: Math.cos(k * .9) * 18 }; }
+  var offC = {};
+  function devOffset(p, u) {
+    var n = p.nodes.length, z = { "do": 0, ph: 0, t: 0, ec: 0 };
+    if (n < 2) return z;
+    var ck = p.id + "|" + u.id + "|" + n, hit = offC[ck]; if (hit) return hit;
+    var m = { "do": 0, ph: 0, t: 0, ec: 0 }, me0 = null;
+    p.nodes.forEach(function (x) { var o = rawOff(x.id); for (var k in m) m[k] += o[k] / n; if (x.id === u.id) me0 = o; });
+    if (!me0) return z;
+    for (var k in m) z[k] = me0[k] - m[k];
+    offC[ck] = z;
+    return z;
+  }
+  /* one device's reading at time t. raw = unrounded (the pond average is taken from raw values, then rounded once) */
+  function devReading(p, u, t, raw) {
+    var r = reading(p, t), o = devOffset(p, u), v = { "do": r["do"] + o["do"], ph: r.ph + o.ph, t: r.t + o.t, ec: r.ec + o.ec }, w = waterLog(p.id), ov = null, i, e, k;
+    for (i = 0; i < w.length; i++) {
+      e = w[i];
+      if (t <= e.t0) continue;
+      if (!e.u) ov = null;
+      else if (e.u === u.id) { if (e.vals == null) ov = null; else { ov = ov || {}; for (k in e.vals) if (e.vals[k] != null) ov[k] = e.vals[k]; } }
+    }
+    if (ov) for (k in ov) v[k] = ov[k];
+    if (raw) return v;
+    return { "do": Math.max(.2, r1(v["do"])), ph: r1(v.ph), t: r1(v.t), ec: Math.round(v.ec), tds: Math.round(v.ec * .5) };
+  }
+
   /* ---------- hub schedule, silence, battery, tamper ---------- */
   function hub(p) { return p.nodes[0]; }
   function base(p) { return B[p.id]; }
   function phase(p) { return ((T0 - base(p).seen) % STEP + STEP) % STEP; }
   function lastGrid(p, now) { var ph = phase(p); return Math.floor((now - ph) / STEP) * STEP + ph; }
+  /* a device reports on its own 15-minute grid: a scenario on ONE device starts at that device's last reading, so it shows at once */
+  function lastGridUnit(p, uid, now) { var n = p.nodes.filter(function (x) { return x.id === uid; })[0]; if (!n || n === p.nodes[0]) return lastGrid(p, now); var ph = (((T0 - n.seen) % STEP) + STEP) % STEP; return Math.floor((now - ph) / STEP) * STEP + ph; }
   function hubId(pid) { var p = byId[pid]; return p && p.nodes && p.nodes[0] ? p.nodes[0].id : null; }
   /* silence events of ONE unit (the pond's main device unless a unit id is given). Extra devices have their own silence events and never change the pond's hub age. */
   function silEvents(pid, u) { var hid = u || hubId(pid); return S.log.filter(function (e) { return e.pid === pid && (e.type === "stopat" || e.type === "resume") && (hid == null || e.u == null || e.u === hid); }); }
@@ -218,10 +253,11 @@
   function status(p, now) {
     now = now == null ? cur : now;
     var h = (HOOK.hub && now === cur) ? HOOK.hub(p) : null;
-    var seen = h ? h.seen : hubSeen(p, now), batt = hubBatt(p, now), tam = tamperOf(p, now), t = now - seen, r = reading(p, t);
+    var seen = h ? h.seen : hubSeen(p, now), batt = hubBatt(p, now), tam = tamperOf(p, now), t = now - seen, r = h && h.r ? h.r : reading(p, t);
     var water = waterOf(p, r), offline = seen > 30, devBad = batt < 20 || !!tam;
     var st = water !== "normal" ? water : offline ? "offline" : devBad ? "device" : "normal";
-    return { r: r, rt: t, seen: seen, batt: batt, tamper: tam, water: water, offline: offline, devBad: devBad, state: st, since: noteState(p, st, now) };
+    return { r: r, rt: t, seen: seen, batt: batt, tamper: tam, water: water, offline: offline, devBad: devBad, state: st, since: noteState(p, st, now),
+      n: h && h.total ? h.n : (p.nodes ? 1 : 1), total: h && h.total ? h.total : (p.nodes ? p.nodes.length : 1), devs: h && h.devs ? h.devs : null };
   }
   function noteState(p, st, now) {
     var s = S.since[p.id];
@@ -237,11 +273,11 @@
   /* raw scenario entries (sensor drift, flat line, ...) and stocking-mix changes: always through mutate so they are saved and broadcast */
   function pushLog(e) { mutate(function () { S.log.push(e); if (e.pid && (e.type === "water" || e.type === "dev" || e.type === "stopat")) delete S.acks[e.pid]; }); }
   function setMix(e) { mutate(function () { S.mixLog.push(e); }); }
-  function addWater(pid, vals) {
+  function addWater(pid, vals, u) {
     mutate(function () {
-      var p = P(pid), t0 = obsTime(p, cur) - 1, last = S.log[S.log.length - 1];
-      if (vals && last && last.type === "water" && last.pid === pid && last.t0 === t0 && last.vals) { for (var k in vals) last.vals[k] = vals[k]; }
-      else S.log.push({ type: "water", pid: pid, t0: t0, vals: vals, kind: vals ? "set" : "live" });
+      var p = P(pid), t0 = (u ? lastGridUnit(p, u, cur) : lastGrid(p, cur)) - 1, last = S.log[S.log.length - 1];
+      if (vals && last && last.type === "water" && last.pid === pid && last.t0 === t0 && last.vals && (last.u || null) === (u || null)) { for (var k in vals) last.vals[k] = vals[k]; }
+      else { var en = { type: "water", pid: pid, t0: t0, vals: vals, kind: vals ? "set" : "live" }; if (u) en.u = u; S.log.push(en); }
       delete S.acks[pid];
     });
   }
@@ -254,6 +290,14 @@
   };
   function scenario(pid, kind, u) {
     var p = P(pid); if (!p) return;
+    if (u === "*") {                                         // the whole pond: every device goes quiet or comes back
+      if (kind === "offline") { p.nodes.forEach(function (n) { silenceUnit(pid, n.id); }); return; }
+      if (kind === "online") { p.nodes.forEach(function (n) { resumeUnit(pid, n.id); }); return; }
+      u = null;
+    }
+    if (u && p.nodes.length > 1 && p.nodes.some(function (n) { return n.id === u; }) && (kind === "critical" || kind === "warning" || kind === "watch" || kind === "ph" || kind === "normal" || kind === "recover")) {
+      return addWater(pid, kind === "recover" ? null : SCEN[kind](p), u);                  // a water scenario on ONE device: the pond average and the other devices are not touched
+    }
     if (u && u !== hub(p).id && p.nodes.some(function (n) { return n.id === u; })) {      // a scenario on one extra device of the pond
       if (kind === "offline") return silenceUnit(pid, u);
       if (kind === "online") return resumeUnit(pid, u);
@@ -483,7 +527,7 @@
     now: function () { return cur; }, running: function () { return S.live === true || S.running; }, rate: function () { return S.rate; }, rateName: rateName, sig: function () { return S.rev + ":" + cur; },
     live: isLive, setLive: setLive, dhakaMinutes: function () { return dhaka().min; },
     play: play, pause: pause, setRate: setRate, jumpTo: jumpTo, advance: advance,
-    reading: reading, baseReading: baseReading, lastGrid: lastGrid, hubSeen: hubSeen, hubBatt: hubBatt, tamperOf: tamperOf, obsTime: obsTime,
+    reading: reading, baseReading: baseReading, devReading: devReading, devOffset: devOffset, lastGrid: lastGrid, hubSeen: hubSeen, hubBatt: hubBatt, tamperOf: tamperOf, obsTime: obsTime,
     waterOf: waterOf, stateOf: stateOf, status: status, phOK: phOK,
     scenario: scenario, setWater: addWater, silence: silence, resume: resume, battery: battery, tamper: tamper, deviceOK: deviceOK, resetPond: resetPond, resetAll: resetAll,
     log: function () { return S.log; }, mixLog: function () { return S.mixLog; }, pushLog: pushLog, setMix: setMix, hook: function (h) { for (var k in h) HOOK[k] = h[k]; },

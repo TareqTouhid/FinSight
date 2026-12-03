@@ -99,7 +99,7 @@ Sim.prototype.unit=function(p,uid){return p.nodes.filter(function(n){return n.id
 /* outage / skip tests, including scenario silences */
 Sim.prototype.silent=function(p,u,t){var sd=SIMDEF[p.id]||{},i,a;
  /* seeded stories: a hub whose data says it last reported more than 20 min before the demo day began has been silent since then (until a scenario resumes it) */
- if(u.role==="hub"&&u.seen>20){var C0=window.FinSightCore,t0=C0.T0-u.seen-C0.dayBase()*DAY;if(t>t0&&!this.resumedAfter(p,u,t0,t))return true}
+ var hb=p.nodes[0];if(hb.seen>20){var C0=window.FinSightCore,t0=C0.T0-hb.seen-C0.dayBase()*DAY;if(t>t0&&!this.resumedAfter(p,u,t0,t))return true}
  a=(sd.out||{})[u.id]||[];for(i=0;i<a.length;i++)if(t>=a[i][0]&&t<=a[i][1])return true;
  a=(sd.skip||{})[u.id]||[];for(i=0;i<a.length;i++)if(Math.abs(t-a[i])<STEP/2)return true;
  var sl=this.st.slog;for(i=0;i<sl.length;i++){var g=sl[i];if(g.type==="stopat"&&g.pid===p.id&&g.u===u.id&&t>g.t){var back=false;for(var j=0;j<sl.length;j++){var q=sl[j];if(q.type==="resume"&&q.pid===p.id&&q.u===u.id&&q.t>g.t&&q.t<t){back=true;break}}if(!back)return true}}
@@ -108,16 +108,31 @@ Sim.prototype.resumedAfter=function(p,u,t0,t){var sl=this.st.slog;for(var j=0;j<
 /* readings come from the shared core (same formula and same status rules as the admin dashboard) */
 Sim.prototype.baseRead=function(p,t){return window.FinSightCore.baseReading(p,t)};
 /* observation of the HUB at grid time t (null = no reading). Scenario water segments only override times they cover. */
-Sim.prototype.hubVals=function(p,t){var r=window.FinSightCore.reading(p,t);return {"do":r["do"],ph:r.ph,t:r.t,ec:r.ec}};
-Sim.prototype.hubObs=function(p,t){var hub=p.nodes[0];if(t>this.now()||this.silent(p,hub,t))return null;return this.hubVals(p,t)};
+/* ---- every device has its own four sensors; the POND value is the average of the devices that reported ----
+   devVals = one device's reading (its own offset, its own scenario, sensor drift). popSnap = which devices count at time t and their average:
+   a device that is silent at t, or whose value is physically impossible, is left out and the snapshot says how many contributed. */
+Sim.prototype.devVals=function(p,u,t,raw){var C=window.FinSightCore,v=C.devReading(p,u,t,true),k;
+ this.st.slog.forEach(function(g){if(g.type==="satdrift"&&g.pid===p.id&&g.u===u.id&&t>g.t0){var m=g.mode||"step",w=clamp((t-g.t0)/(g.dur||240),0,1);
+  if(m==="ramp"){v.t+=g.dT*w;v.ec+=g.dEC*w}else if(m==="flat"){v.t=g.ft;v.ec=g.fe}else if(m==="bad"){v.t=g.bt}else{v.t+=g.dT;v.ec+=g.dEC}}});
+ if(raw)return v;return {"do":Math.max(.2,r1(v["do"])),ph:r1(v.ph),t:r1(v.t),ec:Math.round(v.ec)}};
+Sim.prototype.popSnap=function(p,t){var self=this,sum={"do":0,ph:0,t:0,ec:0},n=0,devs=[];
+ p.nodes.forEach(function(u){var d={id:u.id,name:u.name,side:u.side,in:false,why:null,r:null};
+  if(self.silent(p,u,t))d.why="offline";
+  else{var v=self.devVals(p,u,t,true),o={"do":Math.max(.2,r1(v["do"])),ph:r1(v.ph),t:r1(v.t),ec:Math.round(v.ec)};d.r=o;
+   if(implaus(o))d.why="sensor";else{d.in=true;n++;for(var k in sum)sum[k]+=v[k]}}
+  devs.push(d)});
+ if(!n)return {r:null,n:0,total:p.nodes.length,devs:devs};
+ return {r:{"do":Math.max(.2,r1(sum["do"]/n)),ph:r1(sum.ph/n),t:r1(sum.t/n),ec:Math.round(sum.ec/n)},n:n,total:p.nodes.length,devs:devs}};
+Sim.prototype.hubVals=function(p,t){var s=this.popSnap(p,t);return s.r};
+Sim.prototype.hubObs=function(p,t){if(t>this.now())return null;return this.popSnap(p,t).r};
 Sim.prototype.gridTimes=function(u,from,to){var ph=phaseOf(u),a=Math.ceil((from-ph)/STEP)*STEP+ph,o=[];for(var t=a;t<=to;t+=STEP)o.push(t);return o};
 /* ponds with a seeded 30-day story keep the full window; the other ponds use 10 days so 50 ponds stay cheap. The same rule runs in both apps, so incident IDs match. */
 Sim.prototype.spanDays=function(p){return SIMDEF[p.id]?SPAN_DAYS:10};
 Sim.prototype.presentTimes=function(p,u,from){var self=this,to=this.now(),f=from==null?to-this.spanDays(p)*DAY:from;
  return this.gridTimes(u,f,to).filter(function(t){return !self.silent(p,u,t)})};
 Sim.prototype.silentExtra=function(p,u,t){var sd=SIMDEF[p.id]||{},i,a=(sd.out||{})[u.id]||[];for(i=0;i<a.length;i++)if(t>=a[i][0]&&t<=a[i][1])return true;return false};
-Sim.prototype.hubSeries=function(p,from){var self=this,hub=p.nodes[0],o=[];
- this.presentTimes(p,hub,from).forEach(function(t){var r=self.hubObs(p,t);if(r)o.push({t:t,r:r})});return o};
+Sim.prototype.hubSeries=function(p,from){var self=this,hub=p.nodes[0],o=[],to=this.now(),f=from==null?to-this.spanDays(p)*DAY:from;
+ this.gridTimes(hub,f,to).forEach(function(t){var r=self.hubObs(p,t);if(r)o.push({t:t,r:r})});return o};
 /* ---- shared history statistics: ONE series for both apps ----
    Every number the admin history and the farmer charts show for a pond comes from the same hub observations (15-minute grid, minus the periods the hub was silent).
    stats(p,key,a,b) = count, min, max and average of the observations with a <= t < b. Complete past days are cached once per pond (all four parameters together),
@@ -138,12 +153,7 @@ Sim.prototype.stats=function(p,key,a,b){var c=this.accRange(p,a,b),q=c[key];retu
 /* buckets of length bk (minutes) from a: [{t,n,min,max,avg}] */
 Sim.prototype.statSeries=function(p,key,a,b,bk){var o=[],t,e,s;for(t=a;t<b;t+=bk){e=Math.min(t+bk,b);s=this.stats(p,key,t,e);s.t=t;o.push(s)}return o};
 /* satellite observation (temperature and EC). Follows the hub's scenario values plus a fixed per-unit offset; a "satdrift" scenario entry adds an offset from its start time forward only. */
-function unitSeed(u){var k=0,i;for(i=0;i<u.id.length;i++)k+=u.id.charCodeAt(i)*(i+1);return k}
-Sim.prototype.satObs=function(p,u,t){var r=this.hubVals(p,t),k=unitSeed(u),dT=0,dE=0,fz=null,bad=null,o={t:r1(r.t+Math.sin(k)*.4),ec:Math.round(r.ec+Math.cos(k)*14)};
- this.st.slog.forEach(function(g){if(g.type==="satdrift"&&g.pid===p.id&&g.u===u.id&&t>g.t0){var m=g.mode||"step",w=clamp((t-g.t0)/(g.dur||240),0,1);fz=null;bad=null;
-  if(m==="ramp"){dT=g.dT*w;dE=g.dEC*w}else if(m==="flat"){fz=g;dT=0;dE=0}else if(m==="bad"){bad=g;dT=0;dE=0}else{dT=g.dT;dE=g.dEC}}});
- if(fz){o.t=fz.ft;o.ec=fz.fe}else if(bad){o.t=bad.bt}else{o.t=r1(o.t+dT);o.ec=Math.round(o.ec+dE)}
- return o};
+Sim.prototype.satObs=function(p,u,t){var o=this.devVals(p,u,t);return {t:o.t,ec:o.ec}};
 /* device events: seeded + scenario, per unit. state at "now" */
 Sim.prototype.devEvents=function(p){var sd=SIMDEF[p.id]||{},o=(sd.dev||[]).map(function(e){return e}),sl=this.st.slog;
  /* the tamper record that comes with the pond data is a device event too, so the device list, the counts and the incidents all see it */
@@ -158,7 +168,7 @@ Sim.prototype.unitState=function(p,u){var now=this.now(),pr=this.presentTimes(p,
  batt=bt?bt.pct:(u.role==="hub"&&this.st.slog.some(function(g){return g.type==="devclose"&&g.pid===p.id&&g.t<=now})?Math.max(u.batt,80):u.batt),st=seen>30?"offline":(batt<20||tm)?"device":"ok",
  fr=seen<=20?"fresh":seen<=30?"delayed":"stale";
  return {u:u,id:u.id,role:u.role,lr:lr,seen:seen,batt:batt,sig:u.sig,tamper:tm?{k:tm.k,min:now-tm.t0,t0:tm.t0}:null,st:st,fr:fr,
-  obs:u.role==="hub"?null:(lr==null?null:this.satObs(p,u,lr))}};
+  obs:u.role==="hub"?null:(lr==null?null:this.satObs(p,u,lr)),dev:lr==null?null:this.devVals(p,u,lr)}};
 /* --- incidents --- */
 function incId(p,code,start){return "INC-"+p.id.replace("PD-","")+"-"+code+"-"+isoOf(start).replace(/[-:]/g,"")}
 Sim.prototype.incidents=function(p){var sg=this.sig(),key=p.id;if(this._sg!==sg){this._sg=sg;this.cache={}}var self=this;if(this.cache[key])return this.cache[key];
@@ -184,7 +194,7 @@ Sim.prototype.incidents=function(p){var sg=this.sig(),key=p.id;if(this._sg!==sg)
  var pt={},ix={},val={},all=[];
  p.nodes.forEach(function(u){pt[u.id]=self.presentTimes(p,u);ix[u.id]=-1;pt[u.id].forEach(function(t){all.push(t)})});
  all.sort(function(a,b){return a-b});all=all.filter(function(t,i){return i===0||t!==all[i-1]});
- function v(u,t){var k=u.id+"|"+t;if(!val[k]){val[k]=u.role==="hub"?self.hubObs(p,t):self.satObs(p,u,t)}return val[k]}
+ function v(u,t){var k=u.id+"|"+t;if(!val[k]){val[k]=self.satObs(p,u,t)}return val[k]}
  var hiPts=[],loPts=[],dis={},prevS={};
  all.forEach(function(T){var fresh=[],pr=self.profile(p,T);
   p.nodes.forEach(function(u){var a=pt[u.id];while(ix[u.id]+1<a.length&&a[ix[u.id]+1]<=T)ix[u.id]++;var i=ix[u.id];if(i>=0&&T-a[i]<=NODE_FRESH){var o=v(u,a[i]);if(o)fresh.push({u:u,rt:a[i],t:o.t,ec:o.ec,bad:u.role!=="hub"&&implaus(o)})}});
@@ -199,6 +209,14 @@ Sim.prototype.incidents=function(p){var sg=this.sig(),key=p.id;if(this._sg!==sg)
     ps=prevS[u.id]={rt:sf.rt,t:sf.t,ec:sf.ec,ht:hf?hf.t:null,he:hf?hf.ec:null,run:run,jump:jump}}
    var dT=hf?Math.abs(sf.t-hf.t):0,dE=hf?Math.abs(sf.ec-hf.ec):0,tol=!!hf&&(dT>TEMP_TOL||dE>EC_TOL),fl={bad:sf.bad,flat:ps.run>=FLAT_N,jump:ps.jump};
    (dis[u.id]=dis[u.id]||[]).push({t:T,lv:(tol||fl.bad||fl.flat||fl.jump)?1:0,dT:r1(dT),dE:Math.round(dE),tol:tol,fl:fl})})});
+ /* oxygen and pH of EACH device (ponds with more than one device): a device in the warning or critical range raises its own alert naming that device and side,
+    even when the pond average looks fine. When the pond average is already at the same level the pond alert covers it, so no second alert is opened. */
+ if(p.nodes.length>1){var popL={};function popLv(t){var k=t,c=popL[k];if(!c){var o=self.hubObs(p,t);c=popL[k]=o?levelsOf(o,self.profile(p,t)):{}}return c}
+  p.nodes.forEach(function(u){var pts=self.presentTimes(p,u),dl={"do":[],"ph:low":[],"ph:high":[]};
+   pts.forEach(function(t){var o=self.devVals(p,u,t),bad=implaus(o),lv=bad?{}:levelsOf(o,self.profile(p,t)),pl=popLv(t);
+    ["do","ph:low","ph:high"].forEach(function(K){var d=lv[K]||0;dl[K].push({t:t,lv:(d>=2&&d>(pl[K]||0))?d:0})})});
+   ["do","ph:low","ph:high"].forEach(function(K){
+    track(dl[K],function(o){return {id:incId(p,KCODE[K]+"-"+u.id,o.t),pid:p.id,kind:"water",scope:"device",u:u.id,role:u.role,key:K,start:o.t,peak:o.lv,lvNow:o.lv,end:null,evs:[{t:o.t,type:"opened",lv:o.lv}]}})})})}
  [["t:high",hiPts],["t:low",loPts]].forEach(function(x){track(x[1],function(o){return {id:incId(p,KCODE[x[0]],o.t),pid:p.id,kind:"water",key:x[0],start:o.t,peak:o.lv,lvNow:o.lv,end:null,evs:[{t:o.t,type:"opened",lv:o.lv}],src:[o.src]}})});
  p.nodes.forEach(function(u){if(u.role==="hub"||!dis[u.id])return;track(dis[u.id],function(o){return {id:incId(p,u.id+"-SENS",o.t),pid:p.id,kind:"device",dev:"sensorcheck",u:u.id,role:u.role,start:o.t,end:null,peak:1,lvNow:1,evs:[{t:o.t,type:"opened"}]}})});
  // responses seeded on episodes (simulated)
@@ -222,7 +240,7 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  r=lastObs?lastObs.r:null,lv=r?levelsOf(r,pr):{},issues=[],tinfo=null;
  delete lv["t:high"];delete lv["t:low"];
  /* several units: every unit with a fresh reading counts for temperature; if none is fresh the hub's last known value is used (shown as last known) */
- var temps=[];units.forEach(function(us){if(us.lr!=null&&now-us.lr<=NODE_FRESH){var o=us.role==="hub"?self.hubObs(p,us.lr):self.satObs(p,us.u,us.lr);if(o&&!(us.role!=="hub"&&implaus(o)))temps.push({u:us.id,role:us.role,t:o.t,ec:o.ec})}});
+ var temps=[];units.forEach(function(us){if(us.lr!=null&&now-us.lr<=NODE_FRESH){var o=self.satObs(p,us.u,us.lr);if(o&&!(us.role!=="hub"&&implaus(o)))temps.push({u:us.id,role:us.role,t:o.t,ec:o.ec})}});
  if(!temps.length&&r)temps.push({u:hub.id,role:"hub",t:r.t,ec:r.ec,last:true});
  if(false&&pr.t&&temps.length){var hi=temps.reduce(function(a,b){return b.t>a.t?b:a}),lo=temps.reduce(function(a,b){return b.t<a.t?b:a});
   if(hi.t>pr.t[1]){lv["t:high"]=1;tinfo={K:"t:high",n:hi}}else if(lo.t<pr.t[0]){lv["t:low"]=1;tinfo={K:"t:low",n:lo}}}
@@ -233,8 +251,8 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  units.forEach(function(u){if(open.some(function(i){return i.dev==="sensorcheck"&&i.u===u.id})){u.sensor=true;if(u.st==="ok")u.st="device"}});
  units.forEach(function(u){if(u.st!=="ok")dst[u.st]=1});
  var devs=[];if(dst.offline)devs.push("offline");if(dst.device)devs.push("device");
- var seen=hs.seen,fr=hs.fr;
- return {p:p,now:now,pr:pr,r:r,last:hs.lr,seen:seen,fr:fr,issues:issues,state:state,units:units,devs:devs,dev:devs.length?devs[0]:"ok",incs:incs,open:open,temps:temps,
+ var fu=units.reduce(function(a,b){return b.seen<a.seen?b:a},units[0]),seen=fu.seen,fr=fu.fr,snap=lastObs?this.popSnap(p,lastObs.t):{n:0,total:p.nodes.length,devs:[]};
+ return {p:p,now:now,pr:pr,r:r,contrib:{n:snap.n,total:snap.total},devReads:snap.devs,last:fu.lr,seen:seen,fr:fr,issues:issues,state:state,units:units,devs:devs,dev:devs.length?devs[0]:"ok",incs:incs,open:open,temps:temps,
   recovering:open.filter(function(i){return i.kind==="water"&&i.recovering}),
   stale:seen>20,risk:this.stockOf(p).filter(function(x){return x.role==="main"&&self.SPX[x.sp].warn>(r?r["do"]:99)}).map(function(x){return self.SPX[x.sp]})}};
 
@@ -258,7 +276,8 @@ Sim.prototype.evalPond=function(p){var now=this.now(),pr=this.profile(p),hub=p.n
  function waterOf(p,r){var lv=levelsOf(r,engine().profile(pond0(p.id)||p));delete lv["t:high"];delete lv["t:low"];var w=worstLevel(lv);return w?LVN[w]:"normal"}
  var hubC={sig:null,m:{}};
  /* the hub's observation state for status(): one entry per pond and per minute */
- function hubOf(p){var e=engine(),sg=e.sig();if(hubC.sig!==sg){hubC.sig=sg;hubC.m={}}var h=hubC.m[p.id];if(!h){var pp=pond0(p.id)||p,us=e.unitState(pp,pp.nodes[0]);h=hubC.m[p.id]={seen:us.seen,lr:us.lr}}return h}
+ function hubOf(p){var e=engine(),sg=e.sig();if(hubC.sig!==sg){hubC.sig=sg;hubC.m={}}var h=hubC.m[p.id];if(!h){var pp=pond0(p.id)||p,us=Core.units(pp.id),best=us.reduce(function(a,b){return b.seen<a.seen?b:a},us[0]),
+  sn=best.lr==null?null:e.popSnap(pp,best.lr);h=hubC.m[p.id]={seen:best.seen,lr:best.lr,r:sn?sn.r:null,n:sn?sn.n:0,total:pp.nodes.length,devs:sn?sn.devs:[]}}return h}
  Core.hook({waterOf:waterOf,hub:hubOf});
  /* every unit of a pond as an individual device record (offline, battery, tamper, freshness): the counts in both apps are made from these */
  var unC={sig:null,m:{}};

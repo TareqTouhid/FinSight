@@ -49,8 +49,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("A6 Offline devices KPI equals offline device records", dev.kpi === dev.rec, JSON.stringify(dev));
 
   /* A7: the hub's observation, offline and device state agree between the shared status and the engine's unit records, for all 50 ponds */
-  const hubMis = await A().evaluate(() => { PG.debug.evalAll(); return PG.PONDS.map(p => { const s = FinSightCore.status(p), u = FinSightCore.units(p.id)[0]; return { id: p.id, seen: [s.seen, u.seen], off: [s.offline, u.st === "offline"], dev: [s.devBad, u.st === "device"], tam: [!!s.tamper, !!u.tamper] }; }).filter(x => x.seen[0] !== x.seen[1] || x.off[0] !== x.off[1] || (!x.off[0] && x.dev[0] !== x.dev[1]) || x.tam[0] !== x.tam[1]); });
-  ok("A7 hub seen / offline / device / tamper agree between status and engine for all 50 ponds", hubMis.length === 0, JSON.stringify(hubMis.slice(0, 5)));
+  const hubMis = await A().evaluate(() => { PG.debug.evalAll(); return PG.PONDS.map(p => { const s = FinSightCore.status(p), us = FinSightCore.units(p.id), u = us[0], fu = us.reduce((a, b) => b.seen < a.seen ? b : a, us[0]); return { id: p.id, seen: [s.seen, fu.seen], off: [s.offline, us.every(x => x.st === "offline")], dev: [s.devBad, u.st === "device"], tam: [!!s.tamper, !!u.tamper] }; }).filter(x => x.seen[0] !== x.seen[1] || x.off[0] !== x.off[1] || (!x.off[0] && x.dev[0] !== x.dev[1]) || x.tam[0] !== x.tam[1]); });
+  ok("A7 pond seen (freshest device) / offline (no device reporting) / hub device / tamper agree between status and engine for all 50 ponds", hubMis.length === 0, JSON.stringify(hubMis.slice(0, 5)));
 
   /* A8: "Need attention" has one definition: KPI number, debug count and the filtered pond list match */
   const att = await A().evaluate(() => { PG.debug.evalAll(); location.hash = "#/"; return new Promise(r => setTimeout(() => { const k = [...document.querySelectorAll(".kpi")].find(x => /Need attention/.test(x.innerText)); r({ kpi: +k.querySelector(".kn").innerText, dbg: PG.debug.needAttention(), list: PG.debug.filterCount("attention"), title: k.title }); }, 500)); });

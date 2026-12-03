@@ -194,7 +194,7 @@
 
   /* ---------- device lookup for alerts ---------- */
   function deviceOf(p, inc) {
-    var uid = inc && inc.kind === "device" && inc.u ? inc.u : p.nodes[0].id;
+    var uid = inc && inc.u ? inc.u : p.nodes[0].id;
     for (var i = 0; i < p.nodes.length; i++) if (p.nodes[i].id === uid) return p.nodes[i];
     return p.nodes[0];
   }
