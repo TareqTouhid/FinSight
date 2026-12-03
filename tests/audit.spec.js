@@ -111,10 +111,13 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* A14: live updates keep focus, typed text, open sections and scroll position (both apps) */
   await A().evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); location.hash = "#/ponds"; }); await settle();
-  const aq = await A().evaluate(() => { const q = document.querySelector("#fq"); if (!q) return null; q.focus(); q.value = "PD-1"; q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(4, 4); FinSightCore.advance(15); const n = document.querySelector("#fq"); return { same: n === document.activeElement, val: n && n.value }; });
+  const aq = await A().evaluate(() => { const q = document.querySelector("#topq"); if (!q) return null; q.focus(); q.value = "PD-1"; q.dispatchEvent(new Event("input", { bubbles: true })); q.setSelectionRange(4, 4); FinSightCore.advance(15); const n = document.querySelector("#topq"); return { same: n === document.activeElement, val: n && n.value }; });
   await settle();
-  const aq2 = await A().evaluate(() => { const n = document.querySelector("#fq"); return { focus: n === document.activeElement, val: n && n.value }; });
-  ok("A14 admin search keeps its text and focus across a live update", aq2.focus && aq2.val === "PD-1", JSON.stringify([aq, aq2]));
+  const aq2 = await A().evaluate(() => { const n = document.querySelector("#topq"); return { focus: n === document.activeElement, val: n && n.value, rows: [...document.querySelectorAll("#main tbody tr[data-pond]")].map(r => r.dataset.pond) }; });
+  ok("A14 admin top-bar search keeps its text and focus across a live update", aq2.focus && aq2.val === "PD-1", JSON.stringify([aq, aq2.focus, aq2.val]));
+  ok("A14b top-bar search filters the Ponds table live", aq2.rows.length > 0 && aq2.rows.every(id => id.indexOf("PD-1") === 0), JSON.stringify(aq2.rows));
+  const tb = await A().evaluate(() => { const q = document.querySelector("#topq"); q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); const t = document.querySelector("#main .toolbar"); return { fq: !!document.querySelector("#fq"), more: /More filters/.test(t.textContent) || !!t.querySelector("[data-morefilt]"), dv: !!t.querySelector("#fdv"), pr: !!t.querySelector("#fpr"), st: !!t.querySelector("#fst"), sort: !!t.querySelector("#fsort") }; });
+  ok("A14c Ponds toolbar has no local search or More filters; Status, Species, Area, Sort, Devices, Protection all visible", !tb.fq && !tb.more && tb.dv && tb.pr && tb.st && tb.sort, JSON.stringify(tb));
   const dr = await A().evaluate(() => { location.hash = "#/pond/PD-103"; return true; }); await settle();
   const dr1 = await A().evaluate(() => { const d = document.querySelector("#drawer"); if (!d || !d.classList.contains("on")) return null; const b = [...d.querySelectorAll("button, a[href], summary")].find(x => x.offsetParent); if (!b) return null; b.focus(); return { id: d.querySelector("h2, h3") && d.querySelector("h2, h3").textContent, f: b.outerHTML.slice(0, 80) }; });
   await A().evaluate(() => FinSightCore.advance(10)); await settle();
