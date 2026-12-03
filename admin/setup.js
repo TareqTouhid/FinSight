@@ -1,4 +1,4 @@
-/* FinSight admin: demo sign-in, Farmers, farmer profile (ponds and devices) and the device cards used by alerts and the pond drawer.
+/* FinSight admin: demo sign-in, Farmers, the farmer details drawer (ponds and devices) and the device cards used by alerts and the pond drawer.
    Demo only: the sign-in is simulated (no Google, no account) and everything is stored in this browser by core/setup.js.
    app.js calls AdminSetup.init(helpers) once; this file never reads app.js internals directly. */
 (function () {
@@ -151,7 +151,8 @@
     var c = Setup.counts();
     var rows = show.map(function (f) {
       var w = worstState(f);
-      return '<tr data-farmer="' + esc(f.id) + '"><td data-l="Farmer"><a class="pname" href="#/farmer/' + esc(f.id) + '">' + esc(f.name) + '</a>' + (f.seeded ? "" : ' <span class="tag main">New</span>') + '</td><td data-l="Mobile">' + esc(f.phone) + '</td><td data-l="Village">' + esc(f.village) + ', ' + esc(f.district) + '</td><td class="num" data-l="Ponds">' + w.np + '</td><td class="num" data-l="Devices">' + w.nd + '</td><td data-l="Status">' + (w.w ? H.chip(w.w) : '<span class="muted">No devices yet</span>') + '</td></tr>';
+      var on = st.fid === f.id;
+      return '<tr data-farmer="' + esc(f.id) + '" data-fopen="' + esc(f.id) + '"' + (on ? ' class="sel" aria-current="true"' : "") + '><td data-l="Farmer"><a class="pname" href="#/farmer/' + esc(f.id) + '" data-fopen="' + esc(f.id) + '">' + esc(f.name) + '</a>' + (f.seeded ? "" : ' <span class="tag main">New</span>') + '</td><td data-l="Mobile">' + esc(f.phone) + '</td><td data-l="Village">' + esc(f.village) + ', ' + esc(f.district) + '</td><td class="num" data-l="Ponds">' + w.np + '</td><td class="num" data-l="Devices">' + w.nd + '</td><td data-l="Status">' + (w.w ? H.chip(w.w) : '<span class="muted">No devices yet</span>') + '</td></tr>';
     }).join("");
     return H.head("Farmers") +
       H.banner("<b>Setup.</b> Register a farmer, add a pond under the farmer, then install devices on the pond. Everything you add stays in this browser. Farmers cannot register themselves yet.") +
@@ -195,15 +196,17 @@
     var acts = '<div class="acts su-act">' + (hasDev ? '<button type="button" class="btn sm" data-pond="' + esc(x.id) + '">Open pond details</button>' : "") + (open ? "" : '<button type="button" class="btn btn-primary sm" data-su-act="show-dform" data-pid="' + esc(x.id) + '">' + H.ic("plus", "s16") + 'Add device</button>') + '</div>';
     return '<section class="card su-card su-pond" data-pondblock="' + esc(x.id) + '" aria-label="Pond ' + esc(x.name) + '">' + head + body + more + acts + (open ? deviceForm(x.id) : "") + '</section>';
   }
-  function viewFarmer() {
-    var f = Setup.farmerById(st.fid);
-    if (!f) return H.head("Farmer not found") + '<p class="muted">This farmer is not in the list. <a href="#/farmers">Back to farmers</a></p>';
+  /* The farmer's details open in the right-side drawer (same shell as the pond drawer), so the Farmers table stays visible behind it. */
+  function farmerDrawer(id) {
+    var f = Setup.farmerById(id);
+    if (!f) return null;
     var ponds = Setup.pondsOf(f.id), w = worstState(f);
-    return '<p style="margin:0 0 var(--sp-2)"><a class="linkbtn" href="#/farmers">← All farmers</a></p>' + H.head(esc(f.name)) +
-      '<div class="card su-card" style="margin-bottom:var(--sp-4)"><dl class="dlist"><dt>Mobile</dt><dd>' + esc(f.phone) + '</dd><dt>Village</dt><dd>' + esc(f.village) + ', ' + esc(f.district) + '</dd><dt>Ponds</dt><dd>' + w.np + ' · ' + w.nd + (w.nd === 1 ? ' device' : ' devices') + '</dd><dt>Record</dt><dd>' + (f.seeded ? "Demo farmer that came with the data" : "Registered here (demo)") + '</dd></dl></div>' +
+    return '<header class="dhead"><div class="dtitle"><h2 id="drawerTitle">' + esc(f.name) + '</h2><div class="dsub">' + esc(f.phone) + ' · ' + esc(f.village) + ', ' + esc(f.district) + '</div></div>' +
+      '<button class="iconbtn plain x" aria-label="Close farmer details">' + H.ic("x") + '</button></header><div class="db"><div class="detail">' +
+      '<div class="card su-card"><dl class="dlist"><dt>Mobile</dt><dd>' + esc(f.phone) + '</dd><dt>Village</dt><dd>' + esc(f.village) + ', ' + esc(f.district) + '</dd><dt>Ponds</dt><dd>' + w.np + ' · ' + w.nd + (w.nd === 1 ? ' device' : ' devices') + '</dd><dt>Record</dt><dd>' + (f.seeded ? "Demo farmer that came with the data" : "Registered here (demo)") + '</dd></dl></div>' +
       (Setup.storageWarning() ? '<div class="banner">' + H.ic("info", "s20") + '<div>This browser could not store all photos. They stay available in this tab only.</div></div>' : "") +
-      '<h2>Ponds</h2>' + (ponds.length ? ponds.map(function (x) { return pondBlock(f, x); }).join("") : '<p class="muted">No ponds yet. Add the first pond below.</p>') +
-      '<div class="card su-card">' + pondForm(f) + '</div>';
+      '<h3 class="su-sec">Ponds</h3>' + (ponds.length ? ponds.map(function (x) { return pondBlock(f, x); }).join("") : '<p class="muted">No ponds yet. Add the first pond below.</p>') +
+      '<div class="card su-card">' + pondForm(f) + '</div></div></div>';
   }
 
   /* ---------- events ---------- */
@@ -280,7 +283,7 @@
 
   window.AdminSetup = {
     init: function (h) { H = h; gate(); },
-    viewFarmers: viewFarmers, viewFarmer: viewFarmer, setFarmer: function (id) { st.fid = id; }, farmerId: function () { return st.fid; },
+    viewFarmers: viewFarmers, farmerDrawer: farmerDrawer, farmerById: function (id) { return Setup.farmerById(id); }, setFarmer: function (id) { st.fid = id; }, farmerId: function () { return st.fid; },
     devLine: devLine, devicesCard: devicesCard, readPhoto: readPhoto, gate: gate, who: who
   };
 })();
