@@ -920,7 +920,6 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 .su-dt{display:flex;flex-direction:column;min-width:0;font:var(--type-caption)}
 .su-dt b{color:var(--text);font-weight:600}
 @media (max-width:767px){
-  #signOut{display:none}
   .su-dev{flex-direction:column}
   .gate-card{padding:var(--sp-4)}
 }

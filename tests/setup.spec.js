@@ -72,10 +72,27 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("S7 Alerts table shows the device and side", /Corner sensor · South side/.test(al), al.slice(0, 300));
   ok("S7 alert shows a thumbnail of the device photo", await pg.locator("#main img.su-mini").count() > 0);
 
+  /* S8a: sign out is an icon button at the bottom of the left rail, not in the top bar */
+  const so = await pg.evaluate(() => { const b = document.getElementById("signOut"), r = b && b.getBoundingClientRect(); return { inRail: !!(b && b.closest(".rail-foot")), inTop: !!document.querySelector(".topbar #signOut, .topbar [data-signout]"), label: b && b.getAttribute("aria-label"), tip: b && b.getAttribute("data-tip"), h: r && Math.round(r.height), svg: !!(b && b.querySelector("svg")), last: !!(b && b.parentElement.lastElementChild === b), lblW: b && Math.round(b.querySelector(".lbl").getBoundingClientRect().width) }; });
+  ok("S8a sign out sits at the bottom of the rail with an icon, label and tooltip", so.inRail && so.last && so.svg && so.label === "Sign out" && so.tip === "Sign out", JSON.stringify(so));
+  ok("S8a top bar has no sign out button", !so.inTop);
+  ok("S8a sign out touch target is at least 44px tall", so.h >= 44, String(so.h));
+  ok("S8a collapsed rail shows the icon only", so.lblW === 0, String(so.lblW));
+  await pg.click("#railToggle"); await settle();
+  ok("S8a expanded rail shows the Sign out label", await pg.evaluate(() => document.querySelector("#signOut .lbl").getBoundingClientRect().width > 20));
+  await pg.click("#railToggle"); await settle();
   /* S8: sign out brings the gate back */
   await pg.click("#signOut"); await settle();
   ok("S8 sign out shows the gate again", await pg.evaluate(() => !document.getElementById("gate").hidden));
 
+  /* S8b: on mobile the rail is gone and Sign out lives under More */
+  await pg.click("#gateGo"); await pg.click("#gateAcct"); await settle();
+  await pg.setViewportSize({ width: 390, height: 800 }); await settle();
+  await pg.click("#moreBtn"); await settle();
+  ok("S8b mobile More menu keeps Sign out", await pg.locator("#more [data-signout]").isVisible());
+  await pg.click("#more [data-signout]"); await settle();
+  ok("S8b mobile sign out shows the gate", await pg.evaluate(() => !document.getElementById("gate").hidden));
+  await pg.setViewportSize({ width: 1280, height: 800 }); await settle();
   /* S9: no logo at the top of the sidebar */
   ok("S9 no logo at the top of the left sidebar", await pg.locator(".rail .rail-logo").count() === 0);
 

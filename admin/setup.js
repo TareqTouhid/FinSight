@@ -54,9 +54,8 @@
   function hideGate() { var g = $("#gate"); if (g) g.hidden = true; setBehind(false); document.documentElement.classList.remove("gated"); }
   function gate() { if (!Setup.session()) showGate(1); else hideGate(); who(); }
   function who() {
-    var s = Setup.session(), a = Setup.ACCOUNT, u = $(".user-txt"), so = $("#signOut");
+    var s = Setup.session(), a = Setup.ACCOUNT, u = $(".user-txt");
     if (u) u.innerHTML = '<b>' + esc(s ? s.name : a.name) + '</b><span>' + esc(a.role) + '</span>';
-    if (so) so.hidden = !s;
   }
   function signOut() { Setup.signOut(); showGate(1); who(); }
 
