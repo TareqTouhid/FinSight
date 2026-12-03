@@ -544,19 +544,35 @@ svg[data-im].im-loaded>*{visibility:hidden}
 @keyframes vpulse{0%{box-shadow:0 0 0 0 var(--crit)}60%{box-shadow:0 0 0 12px transparent}100%{box-shadow:var(--elev-1)}}
 .vcard.care.pulse{animation-name:vpulse-soft}
 @keyframes vpulse-soft{0%{box-shadow:0 0 0 0 var(--warn)}60%{box-shadow:0 0 0 8px transparent}100%{box-shadow:var(--elev-1)}}
-.vmain{all:unset;box-sizing:border-box;display:grid;gap:var(--sp-2);cursor:pointer;min-width:0;border-radius:var(--r-met);color:var(--text)}
-.vmain:focus-visible,.vcard .btn:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
+.vcard{--vc:var(--primary)}
+.vcard.urgent{--vc:var(--crit)}
+.vcard .btn:focus-visible,.vplay:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
 .vtop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
-.vmain strong{font-size:var(--fs-20);line-height:var(--lh-20)}
+.vcard>strong{font-size:var(--fs-20);line-height:var(--lh-20)}
+/* voice message player: play/pause, a waveform picture with a progress marker, elapsed / total time */
+.vplayer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-3)}
+.vplay{all:unset;box-sizing:border-box;width:3.5rem;height:3.5rem;border-radius:50%;background:var(--vc);color:var(--on-primary);display:grid;place-items:center;cursor:pointer;flex:none}
+.vplay .i{width:1.75rem;height:1.75rem}
+.vwave{position:relative;height:2.75rem;min-width:0}
+.vbars{position:absolute;inset:0;display:flex;align-items:center;gap:2px}
+.vbars i{flex:1 1 0;min-width:2px;border-radius:2px;background:color-mix(in srgb,var(--text) 24%,transparent)}
+.vbars.vfill{clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.vbars.vfill i{background:var(--vc)}
+.vmark{position:absolute;top:-.125rem;bottom:-.125rem;left:var(--p,0%);width:2px;margin-left:-1px;background:var(--vc);border-radius:2px}
+.vmark::before{content:"";position:absolute;top:-.25rem;left:50%;width:.625rem;height:.625rem;margin-left:-.3125rem;border-radius:50%;background:var(--vc)}
+.vtime{font-size:var(--fs-14);line-height:var(--lh-14);font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vtext{display:grid;gap:var(--sp-1);border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
+.vtl{font-size:var(--fs-12);line-height:var(--lh-12);font-weight:600;color:var(--text-2);text-transform:none}
+.vtext p{margin:0}
 .vsay{font-size:var(--fs-16);line-height:var(--lh-16)}
 .vgloss{font-size:var(--fs-14);line-height:var(--lh-14);color:var(--text-2)}
-.vhint{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-14);font-weight:600;color:var(--primary)}
-.vcard.urgent .vhint{color:var(--crit-fg)}
-.vacts{display:grid;grid-template-columns:1fr auto;gap:var(--sp-2)}
-.vacts .vbig{min-height:3.5rem;font-size:var(--fs-16);line-height:var(--lh-16);font-weight:600}
-.vacts .vphone{min-height:3.5rem;min-width:3.5rem;flex-direction:column;gap:2px;font-size:var(--fs-12);line-height:var(--lh-12)}
-.vacts .vseen{grid-column:1/-1}
+.vacts{display:grid}
+.vacts .vseen{min-height:3rem}
 .vcard .btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.callbtn{all:unset;box-sizing:border-box;display:grid;place-items:center;width:var(--hit);height:var(--hit);flex:none;border-radius:50%;background:var(--primary);color:var(--on-primary);cursor:pointer}
+.callbtn:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
+.callbtn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.inbox-strip{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-met);background:var(--card);box-shadow:var(--elev-1);color:var(--text);text-decoration:none;font-size:var(--fs-14);line-height:var(--lh-14);font-weight:600;margin-bottom:var(--sp-3)}
 .vstat{display:grid;gap:2px}
 
 .netbar{display:flex;gap:var(--sp-2);align-items:flex-start;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-met);background:var(--off-bg);color:var(--off-fg);border:var(--bw) dashed var(--off);font-size:var(--fs-14);line-height:var(--lh-14);margin-bottom:var(--sp-3)}
@@ -591,6 +607,7 @@ window.FARM_SPX={sp:sp,mx:PG.MIXES.map(function(m){return {id:m.id,name:m.name,m
 </script>
 <script>/* engine moved to ../core/engine.js (shared with the admin) */</script>
 <script src="../core/icons.js"></script>
+<script src="../core/voice-scripts.js"></script>
 <script src="../core/engine.js"></script>
 <script>
 /* ======================= APP (views) ======================= */
@@ -783,27 +800,23 @@ function pondCard(e){var p=e.p;
   '<div class="pfoot">'+ic("clock","s14")+'<span>'+esc(ageShort(e))+'</span></div></a></li>'}
 function openCount(){var n=0;P.forEach(function(p){n+=EVAL[p.id].open.length});return n}
 function unread(){var MS=msgList().filter(function(m){return !readMsgs[m.id]&&Core.readAt(m.id)==null});return MS.length}
+function inboxStrip(){var n=unread();return n?'<a class="inbox-strip" href="#/messages">'+ic("msg","s20")+'<span>'+esc(L(N(n)+" টি নতুন বার্তা এসেছে অফিস থেকে",n+(n===1?" new message from the office":" new messages from the office")))+'</span></a>':""}
 function viewHome(){var list=sortedEvals();
- return netbar()+voiceSection()+'<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
+ return netbar()+voiceSection()+inboxStrip()+'<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
 /* ---------- voice alerts (V2 preview) ----------
    Urgent = critical water alert or a monitoring device that stopped reporting. Take note = warning-level water alert (soft tone, no clip).
    The spoken clips are SYNTHETIC draft recordings (eSpeak NG, Bangla) in /farmer/audio and need replacing by a native recording after wording review.
    Playing a clip is recorded as "played" only. It never marks an alert seen, acknowledged or resolved. */
-var AUD={blobs:{},loading:{},id:null,last:null,ctx:null,unlocked:false,timer:null,el:null,lastTone:null},ARR={},booted=false;
+var AUD={blobs:{},loading:{},durs:{},id:null,st:"idle",base:0,t0:0,dur:0,lead:0,run:0,mode:"",tk:null,last:null,ctx:null,unlocked:false,timer:null,el:null,lastTone:null},ARR={},booted=false;
 function bn_(x){return String(x).replace(/[0-9]/g,function(d){return "০১২৩৪৫৬৭৮৯".charAt(+d)})}
-function vclass(inc){if(inc.kind==="water"){if(inc.recovering)return null;var lv=inc.active?inc.lvNow:inc.peak;return lv===3?"urgent":lv===2?"care":null}
+function vclass(inc){if(inc.kind==="water"){if(inc.recovering)return inc.key==="do"?"info":null;var lv=inc.active?inc.lvNow:inc.peak;return lv===3?"urgent":lv===2?"care":null}
  return inc.dev==="offline"&&inc.role==="hub"?"urgent":null}
-function vkind(inc){return inc.kind==="device"?"offline":inc.key==="do"?"oxygen":"water"}
+function vsid(inc){return FinSightVoice.of(inc)}
 function vnum(inc){return inc.pid.replace("PD-","")}
-function clipFile(inc){var k=vkind(inc),n=vnum(inc);return (k==="offline"||k==="oxygen")&&(n==="103"||n==="142")?"audio/"+k+"-"+n+".mp3":null}
-function clipBn(inc){var n=bn_(vnum(inc)),k=vkind(inc);
- return k==="offline"?n+" নম্বর পুকুরের যন্ত্র থেকে নতুন তথ্য আসছে না। সাহায্য পেতে ফোনের চিহ্নে চাপ দিন।":
-  k==="oxygen"?n+" নম্বর পুকুরে অক্সিজেন খুব কম। এখনই পুকুরে গিয়ে দেখুন।":
-  n+" নম্বর পুকুরের পানির মাপ খুব খারাপ। এখনই পুকুরে গিয়ে দেখুন।"}
-function clipEn(inc){var n=vnum(inc),k=vkind(inc);
- return k==="offline"?"No new data is coming from the monitoring device at pond "+n+". To get help, press the phone sign.":
-  k==="oxygen"?"Oxygen is very low at pond "+n+". Go to the pond and look now.":
-  "Water readings at pond "+n+" are very bad. Go to the pond and look now."}
+/* the words come from core/voice-scripts.js, the same table the admin and the clip generator use */
+function clipFile(inc){return FinSightVoice.clipFile(vsid(inc),vnum(inc))}
+function clipBn(inc){return FinSightVoice.text(vsid(inc),vnum(inc),"bn")}
+function clipEn(inc){return FinSightVoice.text(vsid(inc),vnum(inc),"en")}
 /* the phone: what has reached it. While online every alert on this phone is delivered; while offline new alerts stay pending (admin shows "Pending delivery") */
 function phoneSync(){var all=[];P.forEach(function(p){all=all.concat(EVAL[p.id].open)});Core.deliver(all);
  P.forEach(function(p){var e=EVAL[p.id];e.pending=[];if(!Core.offline())return;
@@ -828,38 +841,67 @@ function unlockAudio(){AUD.unlocked=true}
 document.addEventListener("pointerdown",unlockAudio,true);document.addEventListener("keydown",unlockAudio,true);
 /* the clip is bundled with the app: it is loaded into memory while the phone is online and then plays without any connection */
 function preloadClips(){if(Core.offline())return;
- P.forEach(function(p){EVAL[p.id].open.forEach(function(i){var f=vclass(i)==="urgent"&&clipFile(i);if(!f||AUD.blobs[f]||AUD.loading[f])return;AUD.loading[f]=1;
-  fetch(f).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b)AUD.blobs[f]=URL.createObjectURL(b)}).catch(function(){}).then(function(){AUD.loading[f]=0})})})}
-function stopVoice(){clearTimeout(AUD.timer);if(AUD.el){try{AUD.el.pause()}catch(e){}AUD.el=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.id=null}
+ P.forEach(function(p){EVAL[p.id].open.forEach(function(i){var f=vclass(i)&&clipFile(i);if(!f||AUD.blobs[f]||AUD.loading[f])return;AUD.loading[f]=1;
+  fetch(f).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b){var u=URL.createObjectURL(b),m=new Audio();m.preload="metadata";m.onloadedmetadata=function(){if(isFinite(m.duration))AUD.durs[f]=m.duration};m.src=u;AUD.blobs[f]=u}}).catch(function(){}).then(function(){AUD.loading[f]=0})})})}
+/* one message = a short tone, then the Bangla clip (or the phone's own Bangla voice). Progress is the time since the tone began; it shows
+   the real clip length once the phone knows it. Pause keeps the place for a recorded clip; the phone's own voice cannot resume, so it starts again. */
+function tonePart(c){return c==="urgent"?.85:.75}
+function voiceDur(x){var f=clipFile(x.i);return tonePart(x.c)+((f&&AUD.durs[f])||Math.max(5,clipBn(x.i).length/10))}
+function posNow(){return AUD.st==="playing"?Math.min(AUD.dur,AUD.base+(performance.now()-AUD.t0)/1000):AUD.base}
+function paintPlayer(){document.querySelectorAll(".vplayer").forEach(function(el){var id=el.dataset.wid,act=AUD.id===id,tot=act?AUD.dur:+el.dataset.dur,pos=act?posNow():0,t=el.querySelector(".vtime");
+ el.style.setProperty("--p",(tot?Math.min(100,pos/tot*100):0).toFixed(1)+"%");if(t)t.textContent=fmtT(pos)+" / "+fmtT(tot)})}
+function stopTick(){clearInterval(AUD.tk);AUD.tk=null}
+function startTick(){stopTick();AUD.tk=setInterval(function(){if(AUD.st==="playing"&&posNow()>=AUD.dur+4)finishVoice();else paintPlayer()},200)}
+function finishVoice(){stopTick();clearTimeout(AUD.timer);AUD.el=null;AUD.id=null;AUD.st="idle";AUD.base=0;AUD.mode="";render()}
+function stopVoice(){AUD.run++;clearTimeout(AUD.timer);stopTick();if(AUD.el){try{AUD.el.pause()}catch(e){}AUD.el=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.id=null;AUD.st="idle";AUD.base=0;AUD.mode=""}
 function playedNow(inc){Core.markHeard(inc.id,inc.pid);render()}
-function speak(inc){var ok=false;try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(clipBn(inc));u.lang="bn-BD";
+function speak(inc,run){var ok=false;AUD.mode="speech";
+ try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(clipBn(inc));u.lang="bn-BD";
   var vs=speechSynthesis.getVoices().filter(function(v){return /^bn/i.test(v.lang)});if(vs.length)u.voice=vs[0];
-  u.onstart=function(){playedNow(inc)};u.onend=u.onerror=function(){if(AUD.id===inc.id){AUD.id=null;render()}};AUD.last={id:inc.id,via:"speech"};speechSynthesis.speak(u);ok=true}}catch(e){}
- if(!ok){AUD.id=null;toast(L("এই ফোনে বাংলা কণ্ঠ নেই। কার্ডের লেখাটি পড়ুন।","This phone has no Bangla voice. Read the text on the card."))}}
-function startClip(inc){var f=clipFile(inc),src=f&&(AUD.blobs[f]||(Core.offline()?null:f));
- if(!src){speak(inc);return}
- var a=new Audio(src);AUD.el=a;AUD.last={id:inc.id,via:AUD.blobs[f]===src?"bundled":"file"};
- a.onended=function(){if(AUD.el===a){AUD.el=null;AUD.id=null;render()}};
- var pr=a.play();if(pr&&pr.then)pr.then(function(){playedNow(inc)}).catch(function(){AUD.el=null;speak(inc)});else playedNow(inc)}
-function playVoice(id){var x=voiceList().filter(function(v){return v.i.id===id})[0];if(!x)return false;
- unlockAudio();stopVoice();var d=tone(x.c);
- if(x.c!=="urgent"){AUD.last={id:id,via:"tone"};return true}
- AUD.id=id;AUD.timer=setTimeout(function(){startClip(x.i)},d*1000);render();return true}
-function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+' · '+esc(L("শেষ মাপ পাওয়া গেছে ","last readings received ")+when(SIM.now()))+'</b>'+esc(L("এই ফোনে আগে আসা বার্তা ও ভয়েস ক্লিপ কাজ করছে। মাপ, অবস্থা ও চার্ট ওই সময়েই থেমে আছে, নতুন সতর্কবার্তা আসবে না।","Alerts already on this phone and their voice clips still work. Readings, status and charts are frozen at that time, and new alerts will not arrive."))+'</div></div>':''}
-function vcard(x){var i=x.i,e=x.e,p=e.p,urg=x.c==="urgent",a=ackOf(i),h=Core.heardOf(i.id),off=Core.offline(),pl=AUD.id===i.id,
- hl=pondName(p)+": "+incName(i),id=i.id,clip=urg;
- var say=urg?'<span class="vsay" lang="bn">'+esc(clipBn(i))+'</span>'+(lang==="en"?'<span class="vgloss">'+esc(clipEn(i))+'</span>':''):'<span class="vsay">'+esc(todo(incAct(i),e))+'</span>';
- var hint=urg?(pl?L("বাজছে…","Playing…"):L("শুনতে চাপ দিন","Tap to hear")):L("সতর্কসংকেত শুনতে চাপ দিন","Tap to hear the alert tone");
- var played=h?L("ভয়েস ক্লিপ শোনা হয়েছে "+N(h.n)+" বার","Voice clip played "+h.n+" time"+(h.n===1?"":"s"))+(h.synced===false?L(" · সংকেত ফিরলে অফিস জানবে"," · the office will know when you have signal"):""):(urg?L("ভয়েস ক্লিপ এখনও শোনা হয়নি","Voice clip not played yet"):"");
- var seen=a?(a.by==="admin"?L("অ্যাডমিন দেখেছেন · ","Seen by admin · "):L("আপনি সাড়া দিয়েছেন: ","You responded: ")+respName(a.k)+" · ")+when(a.at):L("এখনও দেখা হয়নি","Not seen yet");
- return '<li><div class="vcard '+x.c+pulseAttr(id)+'" role="group" aria-labelledby="vh-'+esc(id)+'">'+
-  '<button class="vmain" type="button" data-vplay="'+esc(id)+'" data-fk="vmain-'+esc(id)+'" aria-describedby="vs-'+esc(id)+'"><span class="vtop">'+(urg?chip("critical",L("জরুরি","Urgent")):'<span class="chip s-warning">'+esc(L("খেয়াল করুন","Take note"))+'</span>')+'<span class="cap">'+esc(when(i.start))+' · '+esc(p.id)+'</span></span>'+
-  '<strong id="vh-'+esc(id)+'">'+esc(hl)+'</strong>'+say+'<span class="vhint">'+ic("volume","s20")+esc(hint)+'</span></button>'+
-  '<div class="vacts">'+
-   '<button class="btn pri vbig" type="button" data-vplay="'+esc(id)+'" data-fk="vreplay-'+esc(id)+'">'+ic(h?"replay":"play","s24")+esc(urg?(h?L("আবার শুনুন","Play again"):L("শুনুন","Play")):L("সুর শুনুন","Hear the tone"))+'</button>'+
-   '<button class="btn vphone" type="button" data-vhelp="'+esc(id)+'" data-fk="vhelp-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+' aria-label="'+esc(L("সাহায্য চাই (প্রিভিউ: কোনো কল হবে না)","Ask for help (preview, no call is placed)"))+'">'+ic("phone","s24")+'<span>'+esc(L("সাহায্য","Help"))+'</span></button>'+
-   (a?'':'<button class="btn vseen" type="button" data-ack-inc="'+esc(id)+'" data-resp="handling" data-fk="vseen-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+'>'+ic("check","s16")+esc(L("দেখেছি, যাচ্ছি","I have seen this"))+'</button>')+
-  '</div><div class="vstat" id="vs-'+esc(id)+'"><span class="cap">'+esc(seen)+'</span>'+(played?'<span class="cap">'+esc(played)+'</span>':'')+(off?'<span class="cap">'+esc(L("সংকেত নেই: সাড়া দেওয়া ও ফোন এখন চলবে না। শোনা চলবে।","No signal: responding and calling are off. Listening still works."))+'</span>':'')+'</div></div></li>'}
+  u.onstart=function(){if(AUD.run===run)playedNow(inc)};u.onend=u.onerror=function(){if(AUD.run===run)finishVoice()};AUD.last={id:inc.id,via:"speech"};speechSynthesis.speak(u);ok=true}}catch(e){}
+ if(!ok){finishVoice();toast(L("এই ফোনে বাংলা কণ্ঠ নেই। নিচের লেখাটি পড়ুন।","This phone has no Bangla voice. Read the written message."))}}
+function startClip(inc,run){var f=clipFile(inc),src=f&&(AUD.blobs[f]||(Core.offline()?null:f));
+ if(!src){speak(inc,run);return}
+ var a=new Audio(src);AUD.el=a;AUD.mode="file";AUD.last={id:inc.id,via:AUD.blobs[f]===src?"bundled":"file"};
+ a.onloadedmetadata=function(){if(AUD.run===run&&isFinite(a.duration)){AUD.durs[f]=a.duration;AUD.dur=AUD.lead+a.duration}};
+ a.onended=function(){if(AUD.run===run)finishVoice()};
+ var pr=a.play();if(pr&&pr.then)pr.then(function(){if(AUD.run===run)playedNow(inc)}).catch(function(){if(AUD.run!==run)return;AUD.el=null;speak(inc,run)});else playedNow(inc)}
+function startVoice(x){stopVoice();unlockAudio();var run=AUD.run,inc=x.i,lead=tone(x.c);
+ AUD.id=inc.id;AUD.st="playing";AUD.base=0;AUD.t0=performance.now();AUD.lead=lead;AUD.dur=lead+(voiceDur(x)-tonePart(x.c));AUD.mode="tone";
+ AUD.timer=setTimeout(function(){if(AUD.run===run)startClip(inc,run)},lead*1000);startTick();render()}
+function pauseVoice(){if(AUD.st!=="playing")return;AUD.base=posNow();AUD.st="paused";stopTick();clearTimeout(AUD.timer);
+ if(AUD.mode==="file"&&AUD.el){AUD.el.pause()}else{AUD.run++;AUD.base=0;try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.mode="restart"}
+ render()}
+function resumeVoice(x){if(AUD.mode==="file"&&AUD.el){AUD.st="playing";AUD.t0=performance.now();var pr=AUD.el.play();if(pr&&pr.catch)pr.catch(function(){});startTick();render()}else startVoice(x)}
+/* one button: play, pause, play again */
+function playVoice(id){var x=voiceList().filter(function(v){return v.i.id===id})[0];if(!x)return false;unlockAudio();
+ if(AUD.id===id&&AUD.st==="playing"){pauseVoice();return true}
+ if(AUD.id===id&&AUD.st==="paused"){resumeVoice(x);return true}
+ startVoice(x);return true}
+function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+' · '+esc(L("শেষ মাপ পাওয়া গেছে ","last readings received ")+when(SIM.now()))+'</b>'+esc(lang==="bn"?FinSightVoice.SCRIPTS.phone_off.bn:FinSightVoice.SCRIPTS.phone_off.en)+" "+esc(L("মাপ, অবস্থা ও চার্ট ওই সময়েই থেমে আছে।","Readings, status and charts stay frozen at that time."))+'</div></div>':''}
+function fmtT(s){s=Math.max(0,Math.round(s));return N(Math.floor(s/60)+":"+("0"+(s%60)).slice(-2))}
+/* the waveform is a picture of a voice message: bars of different height, the same for the same alert every time (it is not the real audio) */
+var WAVE={};
+function waveBars(id){if(WAVE[id])return WAVE[id];var h=0,i,n=34,o="";for(i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;
+ for(i=0;i<n;i++){h=(h*1664525+1013904223)>>>0;var r=((h>>>8)%100)/100,env=.55+.45*Math.sin(Math.PI*(i+.5)/n);o+='<i style="height:'+(16+Math.round((.3+.7*r)*env*84))+'%"></i>'}
+ return WAVE[id]=o}
+function vplayer(x,h){var i=x.i,id=i.id,act=AUD.id===id,playing=act&&AUD.st==="playing",total=act?AUD.dur:voiceDur(x),pos=act?posNow():0,
+ lab=playing?L("ভয়েস বার্তা থামান","Pause voice message"):L("ভয়েস বার্তা শুনুন","Play voice message");
+ return '<div class="vplayer" data-wid="'+esc(id)+'" data-dur="'+total.toFixed(2)+'" style="--p:'+(total?Math.min(100,pos/total*100).toFixed(1):0)+'%">'+
+  '<button class="vplay" type="button" data-vplay="'+esc(id)+'" data-fk="vplay-'+esc(id)+'" aria-label="'+esc(lab)+'">'+ic(playing?"pause":(h&&!act?"replay":"play"),"s24")+'</button>'+
+  '<div class="vwave" aria-hidden="true"><div class="vbars">'+waveBars(id)+'</div><div class="vbars vfill">'+waveBars(id)+'</div><span class="vmark"></span></div>'+
+  '<span class="vtime">'+esc(fmtT(pos)+" / "+fmtT(total))+'</span></div>'}
+function vcard(x){var i=x.i,e=x.e,p=e.p,c=x.c,urg=c==="urgent",a=ackOf(i),h=Core.heardOf(i.id),off=Core.offline(),hl=pondName(p)+": "+incName(i),id=i.id;
+ var badge=urg?chip("critical",L("জরুরি","Urgent")):c==="info"?chip("normal",L("খবর","Update")):'<span class="chip s-warning">'+esc(L("খেয়াল করুন","Take note"))+'</span>';
+ /* the written text is the same message as the voice: nobody has to be able to listen or to read well */
+ var say='<div class="vtext"><span class="vtl">'+esc(L("লিখিত বার্তা","Written message"))+'</span><p class="vsay" lang="bn">'+esc(clipBn(i))+'</p>'+(lang==="en"?'<p class="vgloss">'+esc(clipEn(i))+'</p>':'')+'</div>';
+ var played=h?L("ভয়েস বার্তা শোনা হয়েছে "+N(h.n)+" বার","Voice message played "+h.n+" time"+(h.n===1?"":"s"))+(h.synced===false?L(" · সংকেত ফিরলে অফিস জানবে"," · the office will know when you have signal"):""):(c==="info"?"":L("ভয়েস বার্তা এখনও শোনা হয়নি","Voice message not played yet"));
+ var seen=c==="info"?"":(a?(a.by==="admin"?L("অ্যাডমিন দেখেছেন · ","Seen by admin · "):L("আপনি সাড়া দিয়েছেন: ","You responded: ")+respName(a.k)+" · ")+when(a.at):L("এখনও দেখা হয়নি","Not seen yet"));
+ return '<li><div class="vcard '+c+pulseAttr(id)+'" role="group" aria-labelledby="vh-'+esc(id)+'">'+
+  '<div class="vtop">'+badge+'<span class="cap">'+esc(when(i.start))+' · '+esc(p.id)+'</span></div>'+
+  '<strong id="vh-'+esc(id)+'">'+esc(hl)+'</strong>'+vplayer(x,h)+say+
+  (a||c==="info"?'':'<div class="vacts"><button class="btn vseen" type="button" data-ack-inc="'+esc(id)+'" data-resp="handling" data-fk="vseen-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+'>'+ic("check","s16")+esc(L("দেখেছি, যাচ্ছি","I have seen this"))+'</button></div>')+
+  '<div class="vstat" id="vs-'+esc(id)+'">'+(seen?'<span class="cap">'+esc(seen)+'</span>':'')+(played?'<span class="cap">'+esc(played)+'</span>':'')+(off?'<span class="cap">'+esc(L("সংকেত নেই: সাড়া দেওয়া ও ফোন এখন চলবে না। শোনা চলবে।","No signal: responding and calling are off. Listening still works."))+'</span>':'')+'</div></div></li>'}
 function voiceSection(flt){var list=voiceList(flt);if(!list.length)return '';
  return '<section class="vsec" aria-labelledby="vsh"><h2 class="sr" id="vsh">'+esc(L("জরুরি ভয়েস সতর্কবার্তা","Voice alerts"))+'</h2><ul class="vlist">'+list.map(vcard).join("")+'</ul></section>'}
 /* ---------- series, charts ---------- */
@@ -1246,6 +1288,9 @@ function viewSettings(){
   nrowS(chip("watch"),L("অক্সিজেন কমের কাছাকাছি","Oxygen close to low"),sw("watchApp",L("অ্যাপ","App"),prefs.watchApp)+sw("watchSms",L("এসএমএস","SMS"),prefs.watchSms))+
   nrowS(chip("device"),L("যন্ত্র সরেছে, ব্যাটারি কম, বা ডেটা আসছে না","A unit moved, battery low, or no data"),sw("",L("এসএমএস","SMS"),true,true)+'<span class="lock">'+L("সব সময় চালু","Always on")+'</span>')+
   '</div></section>';
+ h+='<section class="grp" aria-labelledby="g6"><h2 id="g6">'+L("বার্তা ও সতর্কবার্তা","Messages and alerts")+'</h2><div class="rows">'+
+  '<div class="rw"><span class="rt">'+L("অফিসের বার্তা","Messages from the office")+(unread()?' · '+N(unread())+L(" টি নতুন"," new"):"")+'</span><a class="btn" href="#/messages">'+L("দেখুন","Open")+'</a></div>'+
+  '<div class="rw"><span class="rt">'+L("সব সতর্কবার্তা","All alerts")+(openCount()?' · '+N(openCount()):"")+'</span><a class="btn" href="#/alerts">'+L("দেখুন","Open")+'</a></div></div></section>';
  h+='<section class="grp" aria-labelledby="g5"><h2 id="g5">'+L("সংস্করণ","Version")+'</h2><div class="rows"><div class="rw"><span class="rt">'+L("নতুন কী","What\'s new")+'</span><a class="btn" href="#/changelog">'+L("দেখুন","View")+'</a></div></div></section>';
  h+='<section class="grp" aria-labelledby="g3"><h2 id="g3">'+L("সহায়তা","Support")+'</h2><div class="rows">'+
   xrow("sup-report",L("সমস্যা জানান","Report an issue"),'<div class="fld"><label class="f" for="report">'+L("কী সমস্যা হচ্ছে?","What is happening?")+'</label><textarea id="report" placeholder="'+esc(L("সমস্যাটি লিখুন","Describe the issue"))+'"></textarea><button class="btn" type="button" data-draft>'+L("খসড়া সংরক্ষণ করুন","Save draft")+'</button>'+(drafts.length?'<p class="cap">'+L("খসড়া আছে: ","Saved drafts: ")+N(drafts.length)+' · '+L("এখনো পাঠানো হয়নি (প্রিভিউ)","not sent (preview)")+'</p>':'')+'</div>')+
@@ -1262,9 +1307,8 @@ function pageHeader(r){var back="#/home";
  if(r.name==="alerts"&&prevRoute&&prevRoute.name==="pond")back="#/pond/"+prevRoute.a;
  if(r.name==="alerts"&&r.a&&EVAL[r.a]&&(!prevRoute||prevRoute.name!=="home"&&prevRoute.name!=="settings"))back="#/pond/"+r.a;
  return '<header class="ph" id="hdr"><a class="back" href="'+back+'" aria-label="'+esc(L("ফিরে যান","Back"))+'">'+ic("back")+'</a><h1 id="h1" tabindex="-1">'+esc(TITLES[r.name][lang])+'</h1></header>'}
-function homeHeader(){var un=unread();return '<header class="top" id="hdr"><img class="avatar-img" src="'+window.FS_IMG.avatar+'" alt=""><div class="who"><span class="cap">'+L("স্বাগতম","Welcome")+'</span><b>'+esc(person(D.owner))+'</b></div>'+
- '<a class="inbox quiet" href="#/messages" aria-label="'+esc(L("বার্তা","Messages")+(un?", "+N(un)+L(" টি অপঠিত"," unread"):""))+'">'+ic("msg","s24")+(un?'<span class="cnt" aria-hidden="true">'+N(un)+'</span>':'')+'</a>'+
- '<a class="inbox quiet" href="#/alerts" aria-label="'+esc(L("সতর্কবার্তা","Alerts")+(openCount()?", "+N(openCount())+L(" টি চলমান সমস্যা"," active alerts"):""))+'">'+ic("bell","s24")+(openCount()?'<span class="cnt" aria-hidden="true">'+N(openCount())+'</span>':'')+'</a>'+
+function homeHeader(){var off=Core.offline();return '<header class="top" id="hdr"><img class="avatar-img" src="'+window.FS_IMG.avatar+'" alt=""><div class="who"><span class="cap">'+L("স্বাগতম","Welcome")+'</span><b>'+esc(person(D.owner))+'</b></div>'+
+ '<button class="callbtn" type="button" data-calladmin data-fk="calladmin"'+(off?' aria-disabled="true"':'')+' aria-label="'+esc(L("ফিনসাইট অ্যাডমিনকে ফোন করুন (প্রিভিউ: কোনো কল হবে না)","Call the FinSight admin (preview, no call is placed)"))+'">'+ic("phone","s24")+'</button>'+
  '<a class="logo-btn" href="#/settings" aria-label="'+esc(L("সেটিংস","Settings"))+'"><img class="logo-l" src="'+window.FS_IMG.logoL+'" alt=""><img class="logo-d" src="'+window.FS_IMG.logoD+'" alt=""></a></header>'}
 function applyTheme(){var t=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=t;
  var m=$('meta[name=theme-color]');if(m){var c=getComputedStyle(document.documentElement).getPropertyValue("--bar").trim();if(c)m.content=c}}
@@ -1311,9 +1355,9 @@ document.addEventListener("click",function(ev){var t=ev.target.closest("button")
  if(t.dataset.themeSet){theme=t.dataset.themeSet;store.set("theme",theme);Core.setUI({theme:theme});render();return}
  if(t.dataset.clock){st.clock=+t.dataset.clock;resetSim();render();toast(L("প্রিভিউ নতুন করে শুরু হয়েছে।","Preview restarted."));return}
  if(t.dataset.vplay){playVoice(t.dataset.vplay);return}
- if(t.dataset.vhelp){var hi=null;P.forEach(function(p){EVAL[p.id].open.forEach(function(i){if(i.id===t.dataset.vhelp)hi=i})});if(!hi)return;
+ if(t.hasAttribute("data-calladmin")){
   if(Core.offline()){toast(L("সংকেত নেই, তাই ফোন করা যাচ্ছে না।","No signal, so a call cannot be placed."));return}
-  ackOne(hi.id,"caretaker");render();toast(L("প্রিভিউ: কোনো কল করা হয়নি। আসল অ্যাপে এখানে অফিসে ফোন যাবে। আপনার সাড়া সংরক্ষিত।","Preview: no call was placed. In the real app this would ring the office. Your response is saved."));return}
+  toast(L("প্রিভিউ: কোনো কল করা হয়নি। আসল অ্যাপে এখানে ফিনসাইট অ্যাডমিনের কাছে ফোন যাবে।","Preview: no call was placed. In the real app this rings the FinSight admin."));return}
  if(t.dataset.ackInc&&Core.offline()){toast(L("সংকেত নেই। সংকেত ফিরলে সাড়া দিন।","No signal. Respond when the signal is back."));return}
  if(t.dataset.ackInc){var inc0=ackOne(t.dataset.ackInc,t.dataset.resp||"handling");if(inc0){var p0=EVAL[inc0.pid].p,y=document.querySelector('[data-d="al-'+inc0.id+'"]');render();toast(L("এই ঘটনায় সাড়া সংরক্ষিত (শুধু এই ফোনে)। ","Response saved for this alert only (on this phone). ")+simNote(t.dataset.resp||"handling",p0))}return}
  if(t.dataset.ackAll){var n0=ackAll(t.dataset.ackAll,"handling");render();toast(L(N(n0)+" টি ঘটনায় সাড়া সংরক্ষিত (শুধু এই ফোনে)।",n0+" alert(s) marked as seen (on this phone only)."));return}
@@ -1342,7 +1386,7 @@ Core.subscribe(function(k){if(k==="quiet")return;
 msgToast();Core.startTicker(1000);
 render();booted=true;
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
-window.FS21=window.FS20=window.FS19={render:render,voice:{list:voiceList,play:playVoice,stop:stopVoice,AUD:AUD,tone:tone,clipBn:clipBn,clipFile:clipFile},dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
+window.FS21=window.FS20=window.FS19={render:render,voice:{list:voiceList,play:playVoice,pause:pauseVoice,stop:stopVoice,AUD:AUD,tone:tone,clipBn:clipBn,clipEn:clipEn,clipFile:clipFile,posNow:posNow},dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
  get state(){return {lang:lang,theme:theme,range:range,EVAL:EVAL,scen:scen}},policy:{CONFIRM_N:CONFIRM_N,CONFIRM_MIN:CONFIRM_MIN,NODE_FRESH:NODE_FRESH,TEMP_TOL:TEMP_TOL,EC_TOL:EC_TOL,GAP_MAX:GAP_MAX,JUMP_T:JUMP_T,JUMP_EC:JUMP_EC,FLAT_N:FLAT_N,STEADY_N:STEADY_N},
  set:function(o){if(o.lang)lang=o.lang;if(o.theme)theme=o.theme;if(o.range)range=o.range;if(o.trend)trendKey=o.trend;if(o.clock){st.clock=o.clock;resetSim()}render()}};
 })();
