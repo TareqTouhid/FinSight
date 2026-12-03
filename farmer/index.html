@@ -562,12 +562,8 @@ svg[data-im].im-loaded>*{visibility:hidden}
 .vmark::before{content:"";position:absolute;top:-.25rem;left:50%;width:.625rem;height:.625rem;margin-left:-.3125rem;border-radius:50%;background:var(--vc)}
 .vtime{font-size:var(--fs-14);line-height:var(--lh-14);font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .vtext{display:grid;gap:var(--sp-1);border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
-.vtl{font-size:var(--fs-12);line-height:var(--lh-12);font-weight:600;color:var(--text-2);text-transform:none}
 .vtext p{margin:0}
 .vsay{font-size:var(--fs-16);line-height:var(--lh-16)}
-.vgloss{font-size:var(--fs-14);line-height:var(--lh-14);color:var(--text-2)}
-.vacts{display:grid}
-.vacts .vseen{min-height:3rem}
 .vcard .btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .callbtn{all:unset;box-sizing:border-box;display:grid;place-items:center;width:var(--hit);height:var(--hit);flex:none;border-radius:50%;background:var(--primary);color:var(--on-primary);cursor:pointer}
 .callbtn:focus-visible{outline:var(--ring) solid var(--focus);outline-offset:2px}
@@ -891,17 +887,15 @@ function vplayer(x,h){var i=x.i,id=i.id,act=AUD.id===id,playing=act&&AUD.st==="p
   '<button class="vplay" type="button" data-vplay="'+esc(id)+'" data-fk="vplay-'+esc(id)+'" aria-label="'+esc(lab)+'">'+ic(playing?"pause":(h&&!act?"replay":"play"),"s24")+'</button>'+
   '<div class="vwave" aria-hidden="true"><div class="vbars">'+waveBars(id)+'</div><div class="vbars vfill">'+waveBars(id)+'</div><span class="vmark"></span></div>'+
   '<span class="vtime">'+esc(fmtT(pos)+" / "+fmtT(total))+'</span></div>'}
-function vcard(x){var i=x.i,e=x.e,p=e.p,c=x.c,urg=c==="urgent",a=ackOf(i),h=Core.heardOf(i.id),off=Core.offline(),hl=pondName(p)+": "+incName(i),id=i.id;
- var badge=urg?chip("critical",L("জরুরি","Urgent")):c==="info"?chip("normal",L("খবর","Update")):'<span class="chip s-warning">'+esc(L("খেয়াল করুন","Take note"))+'</span>';
- /* the written text is the same message as the voice: nobody has to be able to listen or to read well */
- var say='<div class="vtext"><span class="vtl">'+esc(L("লিখিত বার্তা","Written message"))+'</span><p class="vsay" lang="bn">'+esc(clipBn(i))+'</p>'+(lang==="en"?'<p class="vgloss">'+esc(clipEn(i))+'</p>':'')+'</div>';
- var played=h?L("ভয়েস বার্তা শোনা হয়েছে "+N(h.n)+" বার","Voice message played "+h.n+" time"+(h.n===1?"":"s"))+(h.synced===false?L(" · সংকেত ফিরলে অফিস জানবে"," · the office will know when you have signal"):""):(c==="info"?"":L("ভয়েস বার্তা এখনও শোনা হয়নি","Voice message not played yet"));
- var seen=c==="info"?"":(a?(a.by==="admin"?L("অ্যাডমিন দেখেছেন · ","Seen by admin · "):L("আপনি সাড়া দিয়েছেন: ","You responded: ")+respName(a.k)+" · ")+when(a.at):L("এখনও দেখা হয়নি","Not seen yet"));
+function vcard(x){var i=x.i,p=x.e.p,c=x.c,urg=c==="urgent",h=Core.heardOf(i.id),off=Core.offline(),hl=pondName(p)+": "+incName(i),id=i.id;
+ /* badge: a steady Urgent badge for critical alerts, a quiet Update for good news, nothing for warnings */
+ var badge=urg?chip("critical",L("জরুরি","Urgent")):c==="info"?chip("normal",L("খবর","Update")):"";
+ /* the written text is the same message as the voice, in the app language only: nobody has to be able to listen or to read well */
+ var say='<div class="vtext"><p class="vsay" lang="'+lang+'">'+esc(lang==="bn"?clipBn(i):clipEn(i))+'</p></div>';
  return '<li><div class="vcard '+c+pulseAttr(id)+'" role="group" aria-labelledby="vh-'+esc(id)+'">'+
-  '<div class="vtop">'+badge+'<span class="cap">'+esc(when(i.start))+' · '+esc(p.id)+'</span></div>'+
+  '<div class="vtop"><span class="cap">'+esc(when(i.start))+'</span>'+badge+'</div>'+
   '<strong id="vh-'+esc(id)+'">'+esc(hl)+'</strong>'+vplayer(x,h)+say+
-  (a||c==="info"?'':'<div class="vacts"><button class="btn vseen" type="button" data-ack-inc="'+esc(id)+'" data-resp="handling" data-fk="vseen-'+esc(id)+'"'+(off?' aria-disabled="true"':'')+'>'+ic("check","s16")+esc(L("দেখেছি, যাচ্ছি","I have seen this"))+'</button></div>')+
-  '<div class="vstat" id="vs-'+esc(id)+'">'+(seen?'<span class="cap">'+esc(seen)+'</span>':'')+(played?'<span class="cap">'+esc(played)+'</span>':'')+(off?'<span class="cap">'+esc(L("সংকেত নেই: সাড়া দেওয়া ও ফোন এখন চলবে না। শোনা চলবে।","No signal: responding and calling are off. Listening still works."))+'</span>':'')+'</div></div></li>'}
+  (off?'<div class="vstat" id="vs-'+esc(id)+'"><span class="cap">'+esc(L("সংকেত নেই: ফোন করা এখন চলবে না। শোনা চলবে।","No signal: calling is off. Listening still works."))+'</span></div>':'')+'</div></li>'}
 function voiceSection(flt){var list=voiceList(flt);if(!list.length)return '';
  return '<section class="vsec" aria-labelledby="vsh"><h2 class="sr" id="vsh">'+esc(L("জরুরি ভয়েস সতর্কবার্তা","Voice alerts"))+'</h2><ul class="vlist">'+list.map(vcard).join("")+'</ul></section>'}
 /* ---------- series, charts ---------- */
@@ -1215,7 +1209,7 @@ function alertRow(inc,e){var a=ackOf(inc),sev=incSev(inc),key="al-"+inc.id,act=t
   '<div class="w"><span class="lg">'+L("ঘটনার সময়রেখা","Timeline")+' · '+esc(inc.id)+'</span>'+lifecycle(inc,e)+'</div>'+
   '<div class="w"><span class="lg">'+L("কারিগরি ব্যাখ্যা","Technical explanation")+'</span><span>'+esc(inc.kind==="water"?(e.issues.filter(function(it){return it.k===inc.key.split(":")[0]}).map(function(it){return issueText(it,e)}).join("; ")||incName(inc)):incName(inc)+(det?" · "+det:""))+'</span><span class="cap">'+esc(inc.kind==="water"?checkedLine(e):L("যন্ত্র সমস্যায় থাকলেও পানির সতর্কতা আলাদাভাবে চলে।","A device issue is separate from any water alert."))+'</span></div>'+
   '<div class="w"><span class="lg">'+L("কীভাবে","How")+'</span><span>'+L("যাবে: ","Would send: ")+esc(channels(inc))+'</span></div>'+
-  '<div class="w"><span class="lg">বাংলা</span><span lang="bn">'+esc(smsText(e,inc,"bn"))+'</span></div><div class="w"><span class="lg">English</span><span lang="en">'+esc(smsText(e,inc,"en"))+'</span></div>'+
+  '<div class="w"><span class="lg">'+L("বার্তা","Message")+'</span><span lang="'+lang+'">'+esc(smsText(e,inc,lang))+'</span></div>'+
   '</div></details></li>'}
 function alertGroup(e){var o=sortOpen(e),n=o.length;
  return '<section class="sec grpa" aria-labelledby="ga-'+e.p.id+'"><div class="gh"><div class="ghd"><h3 id="ga-'+e.p.id+'">'+esc(pondName(e.p))+'</h3><span class="cap">'+e.p.id+' · '+esc(L(N(n)+" টি সমস্যা",n+(n===1?" incident":" alerts")))+'</span></div>'+
@@ -1244,7 +1238,7 @@ function viewMessages(){
  msgList().forEach(function(m){var rd=readMsgs[m.id]||Core.readAt(m.id)!=null;
   h+='<li><button class="msg '+(rd?"read":"")+'" type="button" data-msg="'+m.id+'" aria-expanded="'+(rd?"true":"false")+'"><div class="head">'+(rd?'':'<span class="unread" aria-hidden="true"></span><span class="sr">'+L("অপঠিত","Unread")+'</span>')+'<span class="from">'+L("বার্তা পাঠিয়েছেন ","Message from ")+esc(lang==="bn"&&m.fromBn?m.fromBn:m.from)+'</span></div>'+
    '<div class="chips"><span class="chip plain">'+esc(m.type[lang])+'</span><span class="chip plain">'+esc(m.scope[lang])+'</span>'+(m.ex?'<span class="tag">'+L("উদাহরণ বার্তা","Example message")+'</span>':'')+'</div><span class="cap">'+esc(m.when[lang])+'</span>'+
-   (rd?'<p lang="bn">'+esc(m.bn)+'</p>'+(lang==="en"&&m.en?'<p class="gloss">'+esc(m.en)+'</p>':'')+'<p class="cap">'+L("পাঠানো হয়েছে: ","Sent by: ")+esc(m.via[lang])+'</p>':'')+'</button></li>'});
+   (rd?'<p lang="'+(lang==="en"&&m.en?"en":"bn")+'">'+esc(lang==="en"&&m.en?m.en:m.bn)+'</p>'+'<p class="cap">'+L("পাঠানো হয়েছে: ","Sent by: ")+esc(m.via[lang])+'</p>':'')+'</button></li>'});
  return h+'</ul>'}
 /* ---------- Preview scenarios: they APPEND new observations and events from "now" forward; history is never rewritten ---------- */
 var SWV={critical:{"do":1.6,ph:7.8,t:27.4,ec:362},warning_do:{"do":4.4,ph:7.9,t:27.4,ec:362},warning_ph:{"do":7.0,ph:9.1,t:28.1,ec:362},watch:{"do":5.4,ph:7.8,t:28.1,ec:362},temp:{"do":7.0,ph:7.8,t:31.2,ec:362},normal:{"do":7.0,ph:7.8,t:28.1,ec:362}};

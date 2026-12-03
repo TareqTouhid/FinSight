@@ -48,8 +48,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await Fm().evaluate(() => { FS21.set({ lang: "bn" }); }); await settle();
   const bnBadge = await Fm().evaluate(() => document.querySelector("#main .vcard.urgent .chip").textContent);
   ok("V2 Bangla badge says জরুরি", bnBadge === "জরুরি", bnBadge);
-  const bnCare = await Fm().evaluate(() => { const c = document.querySelector("#main .vcard.care .chip"); return c ? c.textContent : null; });
-  ok("V2 warning badge says খেয়াল করুন", bnCare === "খেয়াল করুন", String(bnCare));
+  const bnCare = await Fm().evaluate(() => [...document.querySelectorAll("#main .vcard.care")].map(c => c.querySelectorAll(".chip").length));
+  ok("V2 a warning card has no badge (no Take note / খেয়াল করুন)", bnCare.every(n => n === 0), JSON.stringify(bnCare));
   await Fm().evaluate(() => { FS21.set({ lang: "en" }); }); await settle();
   const ord = await vlist();
   ok("V2 urgent cards come before warning cards", ord.length >= 2 && ord[0].c === "urgent" && ord.findIndex(x => x.c === "care") > 0, JSON.stringify(ord));
@@ -94,8 +94,12 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id); await settle(1500);
   const resumed = await Fm().evaluate((id) => ({ p: parseFloat(document.querySelector('#main .vplayer[data-wid="' + id + '"]').style.getPropertyValue("--p")), st: FS21.voice.AUD.st }), urgent.id);
   ok("V14 play after pause carries on from the same place", resumed.st === "playing" && resumed.p > paused.p, JSON.stringify([paused.p, resumed]));
-  const txt0 = await Fm().evaluate((id) => { FS21.voice.stop(); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); return { t: c.querySelector(".vsay").textContent, en: c.querySelector(".vgloss") && c.querySelector(".vgloss").textContent, lab: c.querySelector(".vtl").textContent }; }, urgent.id);
-  ok("V14 the same message is attached as text: Bangla script and an English copy, pond name first", /^জরুরি। ১০৩ নম্বর পুকুর। /.test(txt0.t) && /^Urgent\. Pond 103\. The fish may have trouble breathing/.test(txt0.en) && /Written message/.test(txt0.lab), JSON.stringify(txt0));
+  const txt0 = await Fm().evaluate((id) => { FS21.voice.stop(); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); const tx = c.innerText; return { t: c.querySelector(".vsay").textContent, lang: c.querySelector(".vsay").lang, hasGloss: !!c.querySelector(".vgloss"), eyebrow: c.querySelector(".vtop .cap").textContent, eyebrowFirst: c.firstElementChild.classList.contains("vtop") && c.children[1].tagName === "STRONG", title: c.querySelector("strong").textContent, noLabels: !/Written message|Not seen yet|not played yet|I have seen this|Take note/.test(tx), seenBtn: !!c.querySelector(".vseen,[data-ack-inc]"), badge: [...c.querySelectorAll(".chip")].map(x => x.textContent) }; }, urgent.id);
+  ok("V14 the written text is in the app language only (English app: English only, no Bangla copy), pond name first", /^Urgent\. Pond 103\. The fish may have trouble breathing/.test(txt0.t) && txt0.lang === "en" && !/[\u0980-\u09FF]/.test(txt0.t) && !txt0.hasGloss, JSON.stringify(txt0));
+  ok("V14 the card has no Written message / Not seen yet / not played yet labels, no I have seen this button, and no Take note badge", txt0.noLabels && !txt0.seenBtn, JSON.stringify(txt0));
+  ok("V14 time and date are the eyebrow above the title, without the pond number; the pond is in the title; critical shows a steady Urgent badge", txt0.eyebrowFirst && /^(Today|Yesterday|\d+ \w+) \d\d:\d\d$/.test(txt0.eyebrow) && !/PD-/.test(txt0.eyebrow) && /^Pond 103: /.test(txt0.title) && txt0.badge.join() === "Urgent", JSON.stringify(txt0));
+  const bnTxt = await Fm().evaluate((id) => { const prev = document.documentElement.lang || "en"; FS21.set({ lang: "bn" }); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); const r = { t: c.querySelector(".vsay").textContent, lang: c.querySelector(".vsay").lang, all: c.innerText }; FS21.set({ lang: prev }); FS21.render(); return r; }, urgent.id);
+  ok("V14 in the Bangla app the whole card is Bangla only (no Latin letters), and the text is the Bangla message", /^জরুরি। ১০৩ নম্বর পুকুর। /.test(bnTxt.t) && bnTxt.lang === "bn" && !/[A-Za-z]/.test(bnTxt.all), JSON.stringify(bnTxt));
   const hdr = await Fm().evaluate(() => { const h = document.querySelector("#hdr"); return { call: !!h.querySelector(".callbtn svg"), links: [...h.querySelectorAll("a")].map(a => a.getAttribute("href")), btns: h.querySelectorAll("button").length, label: h.querySelector(".callbtn").getAttribute("aria-label") }; });
   ok("V14 the home header has one phone button (call the FinSight admin) and the logo, no chat or bell", hdr.call && hdr.btns === 1 && JSON.stringify(hdr.links) === '["#/settings"]' && /FinSight admin/.test(hdr.label), JSON.stringify(hdr));
 
@@ -144,8 +148,8 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("V6 the call log lists both calls, newest first, marked simulated", log.length >= 2 && /Reached/.test(log[0]) && /No answer/.test(log[1]) && log.every(l => /simulated/.test(l)), JSON.stringify(log));
   ok("V6 the farmer does not see an acknowledgement from the call", await Fm().evaluate((id) => !FinSightCore.incAckOf(FinSightCore.openIncs("PD-103").find(i => i.id === id)), oxId));
 
-  /* farmer acknowledges separately: the follow-up card shows it and keeps the rest distinct */
-  await Fm().evaluate((id) => { document.querySelector('#main .vseen[data-ack-inc="' + id + '"]').click(); }, oxId); await settle(700);
+  /* farmer responds separately (from the pond's alert row, not the voice card): the follow-up card shows it and keeps the rest distinct */
+  await Fm().evaluate((id) => { const i = FinSightCore.openIncs("PD-103").find(x => x.id === id); FinSightCore.ackIncs([i], "farmer", "handling"); }, oxId); await settle(700);
   const stv2 = await A().evaluate((id) => { const f = document.querySelector('#drawer .fu[data-fu="' + id + '"]'); return Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])); }, oxId);
   ok("V6 the farmer's own response shows as Acknowledged; Resolved stays Open", stv2.Acknowledged === "Acknowledged" && stv2.Resolved === "Open" && stv2["Admin review"] === "Not reviewed", JSON.stringify(stv2));
 
@@ -197,10 +201,9 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await pg.evaluate(() => { frames[0].location.hash = "#/pond/PD-103"; }); await settle(900);
   const offAdmin = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
   ok("V8 admin does not see the offline play yet", offAdmin && offAdmin.Played === "Not played yet", JSON.stringify(offAdmin));
-  const ackOff = await Fm().evaluate((id) => { const b = document.querySelector('#main .vseen[data-ack-inc="' + id + '"]'), h = document.querySelector('#hdr .callbtn'); return { seenDis: b && b.getAttribute("aria-disabled"), helpDis: h && h.getAttribute("aria-disabled") }; }, offId);
-  ok("V8 responding and calling are disabled with no signal", ackOff.seenDis === "true" && ackOff.helpDis === "true", JSON.stringify(ackOff));
-  await Fm().evaluate((id) => { document.querySelector('#main .vseen[data-ack-inc="' + id + '"]').click(); }, offId); await settle(300);
-  ok("V8 pressing Seen with no signal does not acknowledge", await Fm().evaluate((id) => !FinSightCore.incAckOf(FinSightCore.openIncs("PD-103").find(i => i.id === id)), offId));
+  const ackOff = await Fm().evaluate((id) => { const b = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard").querySelector("[data-ack-inc]"), h = document.querySelector('#hdr .callbtn'); return { seenBtn: !!b, helpDis: h && h.getAttribute("aria-disabled") }; }, offId);
+  ok("V8 calling is disabled with no signal and the voice card has no Seen button", !ackOff.seenBtn && ackOff.helpDis === "true", JSON.stringify(ackOff));
+  ok("V8 playing a message with no signal does not acknowledge it", await Fm().evaluate((id) => !FinSightCore.incAckOf(FinSightCore.openIncs("PD-103").find(i => i.id === id)), offId));
   await pg.evaluate(() => FinSightCore.setOffline(false)); await settle(900);
   const offAdmin2 = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
   ok("V8 once the phone is back online the play reaches admin", offAdmin2 && offAdmin2.Played === "Played", JSON.stringify(offAdmin2));
@@ -211,8 +214,10 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const dv = await vlist();
   const off = dv.find(x => x.kind === "device" && x.dev === "offline");
   ok("V9 a silent monitoring device gives an urgent voice card with the device-stopped clip", off && off.c === "urgent" && off.file === "audio/dev_off-103.mp3", JSON.stringify(dv));
+  await Fm().evaluate(() => { FS21.set({ lang: "bn" }); }); await settle();
   const txt = await Fm().evaluate(() => document.querySelector("#main .vcard.urgent .vsay").textContent);
   ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুর। পুকুরের যন্ত্র থেকে নতুন মাপ আসেনি। পুকুরে গিয়ে নিজে দেখুন। সাহায্য লাগলে ফোনের বোতামে চাপ দিন।/.test(txt), txt);
+  await Fm().evaluate(() => { FS21.set({ lang: "en" }); }); await settle();
   const phone = await Fm().evaluate(() => { const b = document.querySelector("#hdr .callbtn"); return b && b.querySelector("svg") ? b.getAttribute("aria-label") : null; });
   ok("V9 the phone button the message mentions is visible at the top, labelled as a preview", phone && /no call is placed/i.test(phone), String(phone));
   await Fm().evaluate(() => { document.querySelector("#hdr .callbtn").click(); }); await settle(400);
