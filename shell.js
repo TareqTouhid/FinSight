@@ -95,7 +95,7 @@
     var live = Core.live();
     $("#sxPlayLbl").textContent = Core.running() ? "Pause" : "Play";
     $$("#sxMode button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.mode === "live") === live)); });
-    $("#sxNowLbl").textContent = live ? "Dhaka" : "Demo"; $("#sxTz").textContent = live ? "Dhaka time · live" : "Demo time · manual";
+    $("#sxNowLbl").textContent = live ? "Dhaka" : "Manual"; $("#sxTz").textContent = live ? "Dhaka time · live" : "Manual time";
     $$("#sxSpeed button").forEach(function (b) { b.setAttribute("aria-pressed", String(!live && b.dataset.rate === Core.rateName())); });
     $("#sxClockNote").textContent = live ? "Following the real clock in Bangladesh (Asia/Dhaka, UTC+6). Any speed, jump or pause control switches to Manual." : (Core.running() ? "Manual clock running. Oxygen is lowest near dawn." : "Paused. Press Play to continue.");
     $$("#sxNet button").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.net === "off") === Core.offline())); });
@@ -162,8 +162,8 @@
         flash("Message sent to " + p.farmer + " (" + p.id + ")." + (FARM.indexOf(p.id) >= 0 ? " Open Messages in the farmer app." : " That pond is not in the farmer app, but the admin Messages page lists it."));
         break;
       case "sxReset":
-        if (t.dataset.arm === "1") { t.dataset.arm = ""; t.textContent = "Reset the whole demo"; Core.resetAll(); }
-        else { t.dataset.arm = "1"; t.textContent = "Click again to confirm"; setTimeout(function () { t.dataset.arm = ""; t.textContent = "Reset the whole demo"; }, 3500); }
+        if (t.dataset.arm === "1") { t.dataset.arm = ""; t.textContent = "Reset all data"; Core.resetAll(); }
+        else { t.dataset.arm = "1"; t.textContent = "Click again to confirm"; setTimeout(function () { t.dataset.arm = ""; t.textContent = "Reset all data"; }, 3500); }
         break;
     }
   });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FinSight Simulator</title>
-<meta name="description" content="A connected demo of the FinSight admin dashboard and farmer app, driven by one shared set of synthetic pond data.">
+<meta name="description" content="A connected prototype of the FinSight admin dashboard and farmer app, driven by one shared set of synthetic pond data.">
 <link rel="icon" type="image/png" sizes="32x32" href="admin/assets/finsight-favicon-32.png"><link rel="apple-touch-icon" href="admin/assets/finsight-apple-touch.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;600&display=swap">
@@ -30,7 +30,7 @@
   <aside class="sx-panel" id="sxPanel" aria-label="Simulator controls">
     <div class="sx-scroll">
       <section class="sx-card" aria-labelledby="hClock">
-        <h2 id="hClock">Demo clock</h2>
+        <h2 id="hClock">Clock</h2>
         <div class="sx-seg full" role="group" aria-label="Clock mode" id="sxMode"><button type="button" data-mode="live">Live · Dhaka</button><button type="button" data-mode="manual">Manual</button></div>
         <div class="sx-clockrow"><div class="sx-clockbox"><output class="sx-clock" id="sxClock" aria-live="off">05:10</output><span class="sx-tz" id="sxTz">Dhaka time</span></div><button type="button" class="btn btn-primary" id="sxPlay"><span id="sxPlayLbl">Pause</span></button></div>
         <div class="sx-seg full" role="group" aria-label="Clock speed" id="sxSpeed"><button type="button" data-rate="slow">Slow</button><button type="button" data-rate="normal">Normal</button><button type="button" data-rate="fast">Fast</button></div>
@@ -101,7 +101,7 @@
           </ul>
         </details>
         <div class="sx-row"><a class="btn sm" href="admin/index.html" target="_blank" rel="noopener">Admin in a new tab</a><a class="btn sm" href="farmer/index.html" target="_blank" rel="noopener">Farmer app in a new tab</a></div>
-        <div class="sx-row"><button type="button" class="btn sm btn-danger" id="sxReset">Reset the whole demo</button></div>
+        <div class="sx-row"><button type="button" class="btn sm btn-danger" id="sxReset">Reset all data</button></div>
         <p class="sx-note">Species limits and guidance are drafts pending review by fisheries experts.</p>
       </section>
     </div>

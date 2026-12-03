@@ -38,10 +38,9 @@
   function gateHtml(step) {
     var a = Setup.ACCOUNT;
     return '<div class="gate-card"><img class="gate-logo" src="assets/finsight-logo-symbol-96.png" alt="" width="48" height="47"><h1 id="gateTitle">FinSight Admin</h1>' +
-      '<p class="gate-demo"><b>Demo sign-in.</b> This is a simulated screen: no Google account is used, nothing is checked and nothing leaves this browser.</p>' +
-      (step === 2 ? '<h2 class="gate-h">Choose an account (demo)</h2><button type="button" class="gate-acct" id="gateAcct"><span class="gate-av" aria-hidden="true">' + esc(a.name.charAt(0)) + '</span><span><b>' + esc(a.name) + '</b><span class="psub">' + esc(a.email) + ' · demo account</span></span></button>' +
+            (step === 2 ? '<h2 class="gate-h">Choose an account</h2><button type="button" class="gate-acct" id="gateAcct"><span class="gate-av" aria-hidden="true">' + esc(a.name.charAt(0)) + '</span><span><b>' + esc(a.name) + '</b><span class="psub">' + esc(a.email) + ' · demo account</span></span></button>' +
         '<div class="acts"><button type="button" class="btn btn-ghost sm" id="gateBack">Back</button></div>'
-        : '<button type="button" class="btn btn-primary gate-go" id="gateGo">Continue with Google (demo)</button><p class="psub">Admins sign in first. Farmers are registered by the admin in this version.</p>') + '</div>';
+        : '<button type="button" class="btn btn-primary gate-go" id="gateGo">Continue with Google</button><p class="psub">Admins sign in first. Farmers are registered by the admin in this version.</p>') + '</div>';
   }
   function setBehind(on) {
     BEHIND.forEach(function (q) { var e = $(q); if (!e) return; e.inert = on; if (on) e.setAttribute("aria-hidden", "true"); else e.removeAttribute("aria-hidden"); });
@@ -56,7 +55,7 @@
   function gate() { if (!Setup.session()) showGate(1); else hideGate(); who(); }
   function who() {
     var s = Setup.session(), a = Setup.ACCOUNT, u = $(".user-txt"), so = $("#signOut");
-    if (u) u.innerHTML = '<b>' + esc(s ? s.name : a.name) + '</b><span>' + esc(a.role) + ' · demo sign-in</span>';
+    if (u) u.innerHTML = '<b>' + esc(s ? s.name : a.name) + '</b><span>' + esc(a.role) + '</span>';
     if (so) so.hidden = !s;
   }
   function signOut() { Setup.signOut(); showGate(1); who(); }
@@ -88,7 +87,7 @@
   /* one line for an alert: who raised it, on which side, with its photo and when */
   function devLine(p, inc, when) {
     var n = Setup.deviceOf(p, inc);
-    return '<span class="su-dl"><img class="su-mini" src="' + esc(Setup.photoSrc(n)) + '" alt="' + (Setup.photoKind(n) === "demo" ? "Demo photo of " : "Photo of ") + esc(n.name) + ', ' + esc(Setup.sideLabel(n.side)) + ' side" width="36" height="27"><span class="su-dt"><b>' + devName(n) + '</b><span class="psub">' + esc(n.id) + (when ? " · raised " + esc(when) : "") + '</span></span></span>';
+    return '<span class="su-dl"><img class="su-mini" src="' + esc(Setup.photoSrc(n)) + '" alt="' + (Setup.photoKind(n) === "demo" ? "Sample photo of " : "Photo of ") + esc(n.name) + ', ' + esc(Setup.sideLabel(n.side)) + ' side" width="36" height="27"><span class="su-dt"><b>' + devName(n) + '</b><span class="psub">' + esc(n.id) + (when ? " · raised " + esc(when) : "") + '</span></span></span>';
   }
   function statusOf(p, n) {
     var u = unitOf(p, n), al = alertsOf(p, n), chipH = "";
@@ -111,9 +110,9 @@
   }
   function devCard(p, n, i) {
     var u = unitOf(p, n), co = n.lat != null ? n.lat.toFixed(5) + ", " + n.lon.toFixed(5) : "", kind = Setup.photoKind(n);
-    return '<li class="su-dev" data-dev="' + esc(n.id) + '"><figure class="su-ph"><img src="' + esc(Setup.photoSrc(n)) + '" alt="' + (kind === "demo" ? "Demo photo of " : "Photo of ") + esc(n.name) + ', ' + esc(Setup.sideLabel(n.side)) + ' side" width="96" height="72"><figcaption class="psub">' + (kind === "demo" ? "Demo photo" : "Photo") + '</figcaption></figure>' +
+    return '<li class="su-dev" data-dev="' + esc(n.id) + '"><figure class="su-ph"><img src="' + esc(Setup.photoSrc(n)) + '" alt="' + (kind === "demo" ? "Sample photo of " : "Photo of ") + esc(n.name) + ', ' + esc(Setup.sideLabel(n.side)) + ' side" width="96" height="72"><figcaption class="psub">' + (kind === "demo" ? "Sample photo" : "Photo") + '</figcaption></figure>' +
       '<div class="su-di"><div class="su-dh"><b>' + (i + 1) + ' · ' + esc(n.name) + '</b> <span class="tag main">' + esc(Setup.sideLabel(n.side)) + ' side</span>' + (i === 0 ? ' <span class="tag">Main device</span>' : "") + '</div>' +
-      '<div class="psub">' + esc(n.id) + (co ? " · " + co + (n.hasCoords || n.setup ? (n.hasCoords ? "" : " (demo position)") : " (demo position)") : " · no coordinates") + '</div>' +
+      '<div class="psub">' + esc(n.id) + (co ? " · " + co + (n.hasCoords || n.setup ? (n.hasCoords ? "" : " (approximate position)") : " (approximate position)") : " · no coordinates") + '</div>' +
       '<div class="su-st">' + statusOf(p, n) + '</div>' + devReadLine(p, n) + '<div class="psub">Battery ' + n.batt + '%' + (u ? " · last data " + H.fmtAge(Math.round(u.seen)) + " ago" : "") + '</div></div></li>';
   }
   /* "Devices on this pond": used in the pond drawer */
@@ -143,10 +142,10 @@
   }
   function farmerForm() {
     var f = farmerDraft(), e = st.FE;
-    return '<form class="su-form" data-su-form="farmer" novalidate aria-labelledby="fhTitle"><h2 id="fhTitle">Register a farmer</h2><p class="small muted" style="margin:0 0 var(--sp-3)">Demo values are filled in. Change any of them, or press <b>Use other demo values</b>.</p>' +
+    return '<form class="su-form" data-su-form="farmer" novalidate aria-labelledby="fhTitle"><h2 id="fhTitle">Register a farmer</h2><p class="small muted" style="margin:0 0 var(--sp-3)">Sample values are filled in. Change any of them, or press <b>Use other sample values</b>.</p>' +
       '<div class="su-grid">' + fld("fn", "Name", inp("fn", "f.name", f.name, e.name), e.name) + fld("fp", "Mobile number", inp("fp", "f.phone", f.phone, e.phone, { inputmode: "tel" }), e.phone) +
       fld("fv", "Village", inp("fv", "f.village", f.village, e.village), e.village) + fld("fd", "District", sel("fd", "f.district", f.district, Object.keys(PG.DISTRICTS).map(function (d) { return [d, d]; }), e.district), e.district) + '</div>' +
-      '<div class="acts su-act"><button type="submit" class="btn btn-primary">Register farmer</button><button type="button" class="btn" data-su-act="demo-farmer">Use other demo values</button></div></form>';
+      '<div class="acts su-act"><button type="submit" class="btn btn-primary">Register farmer</button><button type="button" class="btn" data-su-act="demo-farmer">Use other sample values</button></div></form>';
   }
   function viewFarmers() {
     var all = Setup.farmers(), q = st.q.trim().toLowerCase(), list = all.filter(function (f) { return !q || (f.name + " " + f.phone + " " + f.village + " " + f.district).toLowerCase().indexOf(q) >= 0; }), cap = 12, show = st.all || q ? list : list.slice(0, cap);
@@ -156,7 +155,7 @@
       return '<tr data-farmer="' + esc(f.id) + '"><td data-l="Farmer"><a class="pname" href="#/farmer/' + esc(f.id) + '">' + esc(f.name) + '</a>' + (f.seeded ? "" : ' <span class="tag main">New</span>') + '</td><td data-l="Mobile">' + esc(f.phone) + '</td><td data-l="Village">' + esc(f.village) + ', ' + esc(f.district) + '</td><td class="num" data-l="Ponds">' + w.np + '</td><td class="num" data-l="Devices">' + w.nd + '</td><td data-l="Status">' + (w.w ? H.chip(w.w) : '<span class="muted">No devices yet</span>') + '</td></tr>';
     }).join("");
     return H.head("Farmers") +
-      H.banner("<b>Demo setup.</b> Register a farmer, add a pond under the farmer, then install devices on the pond. Everything you add stays in this browser. Farmers cannot register themselves yet.") +
+      H.banner("<b>Setup.</b> Register a farmer, add a pond under the farmer, then install devices on the pond. Everything you add stays in this browser. Farmers cannot register themselves yet.") +
       '<div class="card su-card" style="margin-bottom:var(--sp-4)">' + farmerForm() + '</div>' +
       '<div class="tcard"><div class="tc-h"><h2>All farmers</h2><span class="muted">' + list.length + ' of ' + all.length + (c.farmers ? " · " + c.farmers + " registered here" : "") + '</span></div>' +
       '<div class="toolbar" style="padding:0 var(--sp-3)"><div class="search"><input id="suq" type="search" data-suq="1" placeholder="Search farmers" aria-label="Search farmers" value="' + esc(st.q) + '"></div></div>' +
@@ -175,15 +174,15 @@
   }
   function deviceForm(pid) {
     var d = deviceDraft(pid), e = st.DE[pid] || {}, pe = st.photoErr[pid], id = function (k) { return k + "-" + pid; };
-    var thumb = d.photo ? '<figure class="su-ph su-pv"><img src="' + esc(d.photo) + '" alt="Photo chosen for this device" width="96" height="72"><figcaption class="psub">' + (d.photoKind === "demo" ? "Demo photo" : "Your photo") + '</figcaption></figure>' : "";
+    var thumb = d.photo ? '<figure class="su-ph su-pv"><img src="' + esc(d.photo) + '" alt="Photo chosen for this device" width="96" height="72"><figcaption class="psub">' + (d.photoKind === "demo" ? "Sample photo" : "Your photo") + '</figcaption></figure>' : "";
     return '<form class="su-form su-dform" data-su-form="device" data-pid="' + esc(pid) + '" novalidate aria-labelledby="dh-' + esc(pid) + '"><h4 id="dh-' + esc(pid) + '">Add a device to this pond</h4>' +
       '<div class="su-grid">' + fld(id("dn"), "Device name", sel(id("dn"), "d.name", d.name, Setup.NAMES.map(function (n) { return [n, n]; }), e.name, { pid: pid }), e.name) +
       fld(id("ds"), "Side of the pond", sel(id("ds"), "d.side", d.side, Setup.SIDES, e.side, { pid: pid }), e.side) +
       fld(id("dla"), "Latitude (optional)", inp(id("dla"), "d.lat", d.lat, e.lat, { pid: pid, inputmode: "decimal", ph: "24.7500" }), e.lat) +
       fld(id("dlo"), "Longitude (optional)", inp(id("dlo"), "d.lon", d.lon, "", { pid: pid, inputmode: "decimal", ph: "90.4000" }), "") + '</div>' +
-      '<div class="acts su-act" style="margin-top:0"><button type="button" class="btn sm" data-su-act="demo-coords" data-pid="' + esc(pid) + '">Use demo coordinates</button><span class="psub">Demo coordinates are near the pond and the side you chose.</span></div>' +
+      '<div class="acts su-act" style="margin-top:0"><button type="button" class="btn sm" data-su-act="demo-coords" data-pid="' + esc(pid) + '">Use estimated coordinates</button><span class="psub">Estimated coordinates are near the pond and the side you chose.</span></div>' +
       '<div class="su-f' + (e.photo || pe ? " bad" : "") + '"><label for="' + id("dph") + '">Photo of the device</label><div class="su-photo">' + thumb + '<div><input id="' + id("dph") + '" type="file" accept="image/*" data-su="d.photo" data-pid="' + esc(pid) + '"' + (e.photo || pe ? ' aria-invalid="true" aria-describedby="' + id("dph") + '-e"' : "") + '>' +
-      '<div class="acts" style="margin-top:var(--sp-2)"><button type="button" class="btn sm" data-su-act="demo-photo" data-pid="' + esc(pid) + '">' + H.ic("camera", "s16") + 'Use a demo photo</button>' + (d.photo ? '<button type="button" class="btn btn-ghost sm" data-su-act="clear-photo" data-pid="' + esc(pid) + '">Remove photo</button>' : "") + '</div></div></div>' +
+      '<div class="acts" style="margin-top:var(--sp-2)"><button type="button" class="btn sm" data-su-act="demo-photo" data-pid="' + esc(pid) + '">' + H.ic("camera", "s16") + 'Use a sample photo</button>' + (d.photo ? '<button type="button" class="btn btn-ghost sm" data-su-act="clear-photo" data-pid="' + esc(pid) + '">Remove photo</button>' : "") + '</div></div></div>' +
       ((e.photo || pe) ? '<p class="su-err" id="' + id("dph") + '-e" role="alert">' + esc(pe || e.photo) + '</p>' : '<p class="psub su-h">The photo is resized and kept in this browser only. It is not uploaded.</p>') + '</div>' +
       '<div class="acts su-act"><button type="submit" class="btn btn-primary">' + H.ic("plus", "s16") + 'Add device</button><button type="button" class="btn btn-ghost" data-su-act="hide-dform" data-pid="' + esc(pid) + '">Close</button></div></form>';
   }
@@ -258,7 +257,7 @@
     var t = e.target, el;
     if (t.closest && t.closest("#gateGo")) { showGate(2); return; }
     if (t.closest && t.closest("#gateBack")) { showGate(1); return; }
-    if (t.closest && t.closest("#gateAcct")) { Setup.signIn(); hideGate(); who(); var m = $("#main"); if (m) m.focus({ preventScroll: true }); H.toast("Signed in as " + Setup.ACCOUNT.name + " (demo)."); return; }
+    if (t.closest && t.closest("#gateAcct")) { Setup.signIn(); hideGate(); who(); var m = $("#main"); if (m) m.focus({ preventScroll: true }); H.toast("Signed in as " + Setup.ACCOUNT.name + "."); return; }
     if (t.closest && (el = t.closest("[data-signout]"))) { signOut(); return; }
     if (!t.closest || !(el = t.closest("[data-su-act]"))) return;
     var a = el.dataset.suAct, pid = el.dataset.pid;
