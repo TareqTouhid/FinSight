@@ -47,7 +47,7 @@ for sid, sc in SCR["s"].items():
     if sc.get("noPond") or not sc.get("trigger"): continue
     for num in SCR["p"]:
         name = "%s-%s.mp3" % (sid, num)
-        text = ("জরুরি। " if sc["urgent"] else "") + NUM[num] + " নম্বর পুকুর। " + sc["bn"]
+        text = NUM[num] + " নম্বর পুকুর। " + sc["vbn"]   # the VOICE wording, pond name first (pond-wide: no place in front)
         sec = synth(text, os.path.join(OUT, name))
         man["clips"][name] = {"text": text, "seconds": round(sec, 1)}
         print(name, round(sec, 1), "s")

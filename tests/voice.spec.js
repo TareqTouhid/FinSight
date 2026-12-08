@@ -23,11 +23,15 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("V1 a bundled Bangla clip is served for every voice message that can fire, for ponds 103 and 142 (" + files.length + " clips)", files.length >= 22 && stat.every(x => x.s === 200 && x.n > 8000), JSON.stringify(stat.filter(x => x.s !== 200 || x.n <= 8000)));
   const man = JSON.parse(await (await pg.request.get(BASE + "farmer/audio/manifest.json")).text());
   ok("V1 manifest says the voice is a synthetic draft needing native recording", /synthetic draft/i.test(man.voice) && /native/i.test(man.voice), man.voice);
-  ok("V1 the device-offline clip says the research script (no new reading, check in person, phone button)", /যন্ত্র থেকে নতুন মাপ আসেনি। পুকুরে গিয়ে নিজে দেখুন। সাহায্য লাগলে ফোনের বোতামে চাপ দিন/.test(man.clips["dev_off-103.mp3"].text));
+  ok("V1 the device-offline clip says the table wording (no new reading, look from the bank, call us)", man.clips["dev_off-103.mp3"].text === "একশো তিন নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।", man.clips["dev_off-103.mp3"].text);
   const scr = await Fm().evaluate(() => FinSightVoice.SCRIPTS);
-  const allEn = Object.values(scr).map(x => x.en).join(" ");
-  ok("V1 scripts: every pond script has one next step, no script tells the farmer to add lime (they say wait for advice)", Object.keys(scr).length === 16 && !/add (some )?lime\b(?! or anything)/i.test(allEn) && /Do not add lime or anything else until they advise/.test(scr.ph_low.en), allEn.slice(0, 80));
-  ok("V1 scripts: pond name comes first and urgent ones start with Urgent", await Fm().evaluate(() => FinSightVoice.text("do3", "103", "en") === "Urgent. Pond 103. " + FinSightVoice.SCRIPTS.do3.en && FinSightVoice.text("do2", "103", "en").indexOf("Pond 103. ") === 0 && /^জরুরি। ১০৩ নম্বর পুকুর। /.test(FinSightVoice.text("do3", "103", "bn"))));
+  const rowsAll = Object.entries(scr).filter(([k]) => k !== "phone_off");
+  ok("V1 table: 31 rows (21 water rows, 9 situation rows, phone offline), each with severity, text and voice in both languages", Object.keys(scr).length === 31 && Object.values(scr).every(x => ["urgent", "warn", "info", "closed"].includes(x.sev) && x.en && x.bn && x.ven && x.vbn));
+  ok("V1 the action is always \"call us\": no row tells the farmer to press or tap the phone button", rowsAll.every(([, x]) => !/phone button|tap the|press the/i.test(x.en + x.ven) && !/ফোনের বোতাম|বোতামে চাপ/.test(x.bn + x.vbn)));
+  ok("V1 every urgent row asks to call now (or starts the aerator first), the Bangla is আমাদের কল করুন", rowsAll.filter(([, x]) => x.sev === "urgent").every(([, x]) => /call us/i.test(x.en) && /আমাদের কল করুন/.test(x.bn) && /call us/i.test(x.ven) && /আমাদের কল করুন/.test(x.vbn)) && /এখনই আমাদের কল করুন/.test(scr.do_crit.bn) && /এখনই আমাদের কল করুন/.test(scr.do_crit.vbn));
+  ok("V1 no row tells the farmer to add lime or chemicals; the pH rows say wait for advice", !/\badd (some )?lime\b/i.test(rowsAll.map(([, x]) => x.en + x.ven).join(" ").replace(/Wait for advice before adding lime/g, "")) && /Wait for advice before adding lime/.test(scr.ph_low_crit.en) && /Wait for advice before adding any chemicals/.test(scr.ph_high_crit.en));
+  ok("V1 the text and the voice differ where the table has both (the voice is the fuller spoken version)", scr.do_warn.en !== scr.do_warn.ven && scr.do_warn.bn !== scr.do_warn.vbn);
+  ok("V1 pond name comes first, a single device adds its place after it, and there is no Urgent prefix", await Fm().evaluate(() => { const V = FinSightVoice; return V.text("do_crit", "103", "en") === "Pond 103. " + V.SCRIPTS.do_crit.en && V.text("do_crit", "103", "en", V.SIDE.north) === "Pond 103, on the north side. " + V.SCRIPTS.do_crit.en && /^১০৩ নম্বর পুকুর, উত্তর পাশে। /.test(V.text("do_crit", "103", "bn", V.SIDE.north)) && V.voice("do_crit_aer", "103", "en").indexOf("Pond 103. ") === 0 && !/^Urgent/.test(V.text("do_crit", "103", "en")); }));
 
   /* ---------- critical alert arrives: card order, badge, one pulse ---------- */
   await reset();
@@ -65,7 +69,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* ---------- tapping plays the clip; replay; Played is not Acknowledged or Resolved ---------- */
   const urgent = ord[0];
-  ok("V3 the critical-oxygen clip for PD-103 is bundled", urgent.file === "audio/do3-103.mp3", urgent.file);
+  ok("V3 the critical-oxygen clip for PD-103 is bundled", /^audio\/do_crit(_aer)?-103\.mp3$/.test(urgent.file), urgent.file);
   await pg.waitForTimeout(600);
   await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id);
   await settle(1800);
@@ -95,11 +99,11 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const resumed = await Fm().evaluate((id) => ({ p: parseFloat(document.querySelector('#main .vplayer[data-wid="' + id + '"]').style.getPropertyValue("--p")), st: FS21.voice.AUD.st }), urgent.id);
   ok("V14 play after pause carries on from the same place", resumed.st === "playing" && resumed.p > paused.p, JSON.stringify([paused.p, resumed]));
   const txt0 = await Fm().evaluate((id) => { FS21.voice.stop(); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); const tx = c.innerText; return { t: c.querySelector(".vsay").textContent, lang: c.querySelector(".vsay").lang, hasGloss: !!c.querySelector(".vgloss"), eyebrow: c.querySelector(".vtop .cap").textContent, eyebrowFirst: c.firstElementChild.classList.contains("vtop") && c.children[1].tagName === "STRONG", title: c.querySelector("strong").textContent, noLabels: !/Written message|Not seen yet|not played yet|I have seen this|Take note/.test(tx), seenBtn: !!c.querySelector(".vseen,[data-ack-inc]"), badge: [...c.querySelectorAll(".chip")].map(x => x.textContent) }; }, urgent.id);
-  ok("V14 the written text is in the app language only (English app: English only, no Bangla copy), pond name first", /^Urgent\. Pond 103\. The fish may have trouble breathing/.test(txt0.t) && txt0.lang === "en" && !/[\u0980-\u09FF]/.test(txt0.t) && !txt0.hasGloss, JSON.stringify(txt0));
+  ok("V14 the written text is in the app language only (English app: English only, no Bangla copy), pond name first", /^Pond 103\. Oxygen is very low\. /.test(txt0.t) && txt0.lang === "en" && !/[\u0980-\u09FF]/.test(txt0.t) && !txt0.hasGloss, JSON.stringify(txt0));
   ok("V14 the card has no Written message / Not seen yet / not played yet labels, no I have seen this button, and no Take note badge", txt0.noLabels && !txt0.seenBtn, JSON.stringify(txt0));
   ok("V14 time and date are the eyebrow above the title, without the pond number; the pond is in the title; critical shows a steady Urgent badge", txt0.eyebrowFirst && /^(Today|Yesterday|\d+ \w+) \d\d:\d\d$/.test(txt0.eyebrow) && !/PD-/.test(txt0.eyebrow) && /^Pond 103: /.test(txt0.title) && txt0.badge.join() === "Urgent", JSON.stringify(txt0));
   const bnTxt = await Fm().evaluate((id) => { const prev = document.documentElement.lang || "en"; FS21.set({ lang: "bn" }); FS21.render(); const c = document.querySelector('#main .vplayer[data-wid="' + id + '"]').closest(".vcard"); const r = { t: c.querySelector(".vsay").textContent, lang: c.querySelector(".vsay").lang, all: c.innerText }; FS21.set({ lang: prev }); FS21.render(); return r; }, urgent.id);
-  ok("V14 in the Bangla app the whole card is Bangla only (no Latin letters), and the text is the Bangla message", /^জরুরি। ১০৩ নম্বর পুকুর। /.test(bnTxt.t) && bnTxt.lang === "bn" && !/[A-Za-z]/.test(bnTxt.all), JSON.stringify(bnTxt));
+  ok("V14 in the Bangla app the whole card is Bangla only (no Latin letters), and the text is the Bangla message", /^১০৩ নম্বর পুকুর। অক্সিজেন খুব কম। /.test(bnTxt.t) && bnTxt.lang === "bn" && !/[A-Za-z]/.test(bnTxt.all), JSON.stringify(bnTxt));
   const hdr = await Fm().evaluate(() => { const h = document.querySelector("#hdr"); return { call: !!h.querySelector(".callbtn svg"), links: [...h.querySelectorAll("a")].map(a => a.getAttribute("href")), btns: h.querySelectorAll("button").length, label: h.querySelector(".callbtn").getAttribute("aria-label") }; });
   ok("V14 the home header has one phone button (call the FinSight admin) and the logo, no chat or bell", hdr.call && hdr.btns === 1 && JSON.stringify(hdr.links) === '["#/settings"]' && /FinSight admin/.test(hdr.label), JSON.stringify(hdr));
 
@@ -130,7 +134,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   ok("V5 after the farmer played the clip: Delivered and Played, but not Acknowledged or Resolved", stv.Delivered === "Delivered" && stv.Played === "Played" && stv.Acknowledged === "Not acknowledged" && stv.Resolved === "Open", JSON.stringify(stv));
 
   const vmTxt = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); const r = f && [...f.querySelectorAll(".fu-s")].find(x => x.querySelector(".fu-k").textContent === "Voice message"); return r ? r.textContent : null; });
-  ok("V5 admin sees the exact text and time of the voice message that was sent", vmTxt && /today \d\d:\d\d/.test(vmTxt) && /The fish may have trouble breathing\. Turn on the pond aerator/.test(vmTxt) && /Urgent\. Pond 103\./.test(vmTxt), String(vmTxt));
+  ok("V5 admin sees the exact text and time of the voice message that was sent", vmTxt && /today \d\d:\d\d/.test(vmTxt) && /Pond 103\. Oxygen is very low\./.test(vmTxt) && /call us/i.test(vmTxt) && /reads/.test(vmTxt) && /hears/.test(vmTxt), String(vmTxt));
 
   /* ---------- Call farmer (simulated) ---------- */
   await A().evaluate(() => { document.querySelector('#drawer [data-fucall]').click(); }); await settle(250);
@@ -189,7 +193,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   /* ---------- farmer offline AFTER receiving: replay still works; the play reaches admin only when back online ---------- */
   await pg.waitForTimeout(700);
   const dl = await Fm().evaluate(() => Object.keys(FS21.voice.AUD.blobs));
-  ok("V8 the clip was loaded onto the phone while it was online", dl.indexOf("audio/do3-103.mp3") >= 0, JSON.stringify(dl));
+  ok("V8 the clip was loaded onto the phone while it was online", dl.some(x => /audio\/do_crit(_aer)?-103\.mp3/.test(x)), JSON.stringify(dl));
   await pg.evaluate(() => FinSightCore.setOffline(true)); await settle(700);
   const offList = await vlist();
   ok("V8 an alert already on the phone stays visible with no signal", offList.some(x => x.c === "urgent" && x.key === "do"));
@@ -213,13 +217,13 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await pg.evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); FinSightCore.scenario("PD-103", "offline", "*"); FinSightCore.advance(45); }); await settle(900);
   const dv = await vlist();
   const off = dv.find(x => x.kind === "device" && x.dev === "offline");
-  ok("V9 a silent monitoring device gives an urgent voice card with the device-stopped clip", off && off.c === "urgent" && off.file === "audio/dev_off-103.mp3", JSON.stringify(dv));
+  ok("V9 all devices silent (no urgent alert open) give a warning voice card with the no-reading clip", off && off.c === "care" && off.file === "audio/dev_off-103.mp3", JSON.stringify(dv));
   await Fm().evaluate(() => { FS21.set({ lang: "bn" }); }); await settle();
-  const txt = await Fm().evaluate(() => document.querySelector("#main .vcard.urgent .vsay").textContent);
-  ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুর। পুকুরের যন্ত্র থেকে নতুন মাপ আসেনি। পুকুরে গিয়ে নিজে দেখুন। সাহায্য লাগলে ফোনের বোতামে চাপ দিন।/.test(txt), txt);
+  const txt = await Fm().evaluate(() => document.querySelector("#main .vcard.care .vsay").textContent);
+  ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। মাছ অস্বাভাবিক আচরণ করলে আমাদের কল করুন।/.test(txt), txt);
   await Fm().evaluate(() => { FS21.set({ lang: "en" }); }); await settle();
   const phone = await Fm().evaluate(() => { const b = document.querySelector("#hdr .callbtn"); return b && b.querySelector("svg") ? b.getAttribute("aria-label") : null; });
-  ok("V9 the phone button the message mentions is visible at the top, labelled as a preview", phone && /no call is placed/i.test(phone), String(phone));
+  ok("V9 the phone button (how the farmer calls us) is visible at the top, labelled as a preview", phone && /no call is placed/i.test(phone), String(phone));
   await Fm().evaluate(() => { document.querySelector("#hdr .callbtn").click(); }); await settle(400);
   const helped = await Fm().evaluate((id) => { const i = FinSightCore.openIncs("PD-103").find(x => x.id === id); return { ack: i && FinSightCore.incAckOf(i), toast: document.querySelector("#toast").textContent }; }, off.id);
   ok("V9 pressing the phone button says no call was placed and is not tied to any alert (no acknowledgement)", !helped.ack && /no call was placed/i.test(helped.toast), JSON.stringify(helped));
