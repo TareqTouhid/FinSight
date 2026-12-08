@@ -805,14 +805,16 @@ function viewHome(){var list=sortedEvals();
    Playing a clip is recorded as "played" only. It never marks an alert seen, acknowledged or resolved. */
 var AUD={blobs:{},loading:{},durs:{},id:null,st:"idle",base:0,t0:0,dur:0,lead:0,run:0,mode:"",tk:null,last:null,ctx:null,unlocked:false,timer:null,el:null,lastTone:null},ARR={},booted=false;
 function bn_(x){return String(x).replace(/[0-9]/g,function(d){return "০১২৩৪৫৬৭৮৯".charAt(+d)})}
-function vclass(inc){if(inc.kind==="water"){if(inc.recovering)return inc.key==="do"?"info":null;var lv=inc.active?inc.lvNow:inc.peak;return lv===3?"urgent":lv===2?"care":null}
- return inc.dev==="offline"&&inc.role==="hub"?"urgent":null}
-function vsid(inc){return FinSightVoice.of(inc)}
+/* which farmer message an incident sends (core/voice-scripts.js): null for admin-only situations such as battery, one silent device, tamper or a probe check */
+function vmsg(inc){var p=P.filter(function(x){return x.id===inc.pid})[0];return FinSightVoice.msg(inc,EVAL[inc.pid],p)}
+function vclass(inc){var m=vmsg(inc);return m?FinSightVoice.sevClass(m.sev):null}
+function vsid(inc){var m=vmsg(inc);return m?m.id:null}
 function vnum(inc){return inc.pid.replace("PD-","")}
-/* the words come from core/voice-scripts.js, the same table the admin and the clip generator use */
-function clipFile(inc){return FinSightVoice.clipFile(vsid(inc),vnum(inc))}
-function clipBn(inc){return FinSightVoice.text(vsid(inc),vnum(inc),"bn")}
-function clipEn(inc){return FinSightVoice.text(vsid(inc),vnum(inc),"en")}
+/* the words come from core/voice-scripts.js, the same table the admin and the clip generator use. The card shows the short TEXT, the player speaks the VOICE wording. */
+function clipFile(inc){var m=vmsg(inc);return m?FinSightVoice.clipFile(m.id,vnum(inc),m.loc):null}
+function clipBn(inc){var m=vmsg(inc);return m?FinSightVoice.text(m.id,vnum(inc),"bn",m.loc):""}
+function clipEn(inc){var m=vmsg(inc);return m?FinSightVoice.text(m.id,vnum(inc),"en",m.loc):""}
+function spokenBn(inc){var m=vmsg(inc);return m?FinSightVoice.voice(m.id,vnum(inc),"bn",m.loc):""}
 /* the phone: what has reached it. While online every alert on this phone is delivered; while offline new alerts stay pending (admin shows "Pending delivery") */
 function phoneSync(){var all=[];P.forEach(function(p){all=all.concat(EVAL[p.id].open)});Core.deliver(all);
  P.forEach(function(p){var e=EVAL[p.id];e.pending=[];if(!Core.offline())return;
@@ -842,7 +844,7 @@ function preloadClips(){if(Core.offline())return;
 /* one message = a short tone, then the Bangla clip (or the phone's own Bangla voice). Progress is the time since the tone began; it shows
    the real clip length once the phone knows it. Pause keeps the place for a recorded clip; the phone's own voice cannot resume, so it starts again. */
 function tonePart(c){return c==="urgent"?.85:.75}
-function voiceDur(x){var f=clipFile(x.i);return tonePart(x.c)+((f&&AUD.durs[f])||Math.max(5,clipBn(x.i).length/10))}
+function voiceDur(x){var f=clipFile(x.i);return tonePart(x.c)+((f&&AUD.durs[f])||Math.max(5,spokenBn(x.i).length/10))}
 function posNow(){return AUD.st==="playing"?Math.min(AUD.dur,AUD.base+(performance.now()-AUD.t0)/1000):AUD.base}
 function paintPlayer(){document.querySelectorAll(".vplayer").forEach(function(el){var id=el.dataset.wid,act=AUD.id===id,tot=act?AUD.dur:+el.dataset.dur,pos=act?posNow():0,t=el.querySelector(".vtime");
  el.style.setProperty("--p",(tot?Math.min(100,pos/tot*100):0).toFixed(1)+"%");if(t)t.textContent=fmtT(pos)+" / "+fmtT(tot)})}
@@ -852,7 +854,7 @@ function finishVoice(){stopTick();clearTimeout(AUD.timer);AUD.el=null;AUD.id=nul
 function stopVoice(){AUD.run++;clearTimeout(AUD.timer);stopTick();if(AUD.el){try{AUD.el.pause()}catch(e){}AUD.el=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.id=null;AUD.st="idle";AUD.base=0;AUD.mode=""}
 function playedNow(inc){Core.markHeard(inc.id,inc.pid);render()}
 function speak(inc,run){var ok=false;AUD.mode="speech";
- try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(clipBn(inc));u.lang="bn-BD";
+ try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(spokenBn(inc));u.lang="bn-BD";
   var vs=speechSynthesis.getVoices().filter(function(v){return /^bn/i.test(v.lang)});if(vs.length)u.voice=vs[0];
   u.onstart=function(){if(AUD.run===run)playedNow(inc)};u.onend=u.onerror=function(){if(AUD.run===run)finishVoice()};AUD.last={id:inc.id,via:"speech"};speechSynthesis.speak(u);ok=true}}catch(e){}
  if(!ok){finishVoice();toast(L("এই ফোনে বাংলা কণ্ঠ নেই। নিচের লেখাটি পড়ুন।","This phone has no Bangla voice. Read the written message."))}}
@@ -1380,7 +1382,7 @@ Core.subscribe(function(k){if(k==="quiet")return;
 msgToast();Core.startTicker(1000);
 render();booted=true;
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
-window.FS21=window.FS20=window.FS19={render:render,voice:{list:voiceList,play:playVoice,pause:pauseVoice,stop:stopVoice,AUD:AUD,tone:tone,clipBn:clipBn,clipEn:clipEn,clipFile:clipFile,posNow:posNow},dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
+window.FS21=window.FS20=window.FS19={render:render,voice:{list:voiceList,play:playVoice,pause:pauseVoice,stop:stopVoice,AUD:AUD,tone:tone,clipBn:clipBn,clipEn:clipEn,spokenBn:spokenBn,sid:vsid,clipFile:clipFile,posNow:posNow},dataSeries:function(id,k){return dataSeries(EVAL[id],k)},barsSvg:function(id,key,k){return chartSvg(EVAL[id],key,340,k).svg},bucketsOf:function(id,key,k){return bucketsOf(EVAL[id],key,k)},SIM:SIM,st:st,acks:function(){return acks},applyWater:applyWater,applyUnit:applyUnit,applyMix:applyMix,resetSim:resetSim,
  get state(){return {lang:lang,theme:theme,range:range,EVAL:EVAL,scen:scen}},policy:{CONFIRM_N:CONFIRM_N,CONFIRM_MIN:CONFIRM_MIN,NODE_FRESH:NODE_FRESH,TEMP_TOL:TEMP_TOL,EC_TOL:EC_TOL,GAP_MAX:GAP_MAX,JUMP_T:JUMP_T,JUMP_EC:JUMP_EC,FLAT_N:FLAT_N,STEADY_N:STEADY_N},
  set:function(o){if(o.lang)lang=o.lang;if(o.theme)theme=o.theme;if(o.range)range=o.range;if(o.trend)trendKey=o.trend;if(o.clock){st.clock=o.clock;resetSim()}render()}};
 })();

@@ -605,8 +605,9 @@ function playedSeen(i){var h=Core.heardOf(i.id);return h&&h.synced?h:null}
 function fuStep(k,state,label,txt){return '<li class="fu-s"><span class="fu-k">'+k+'</span><span class="fu-v"><span class="chip '+(state==="ok"?"s-normal":"s-offline")+'">'+esc(label)+'</span> '+esc(txt)+'</span></li>'}
 function fuBlock(p,i){var rc=Core.recvOf(i.id),ph=Core.onPhone(p.id),h=playedSeen(i),far=Core.incAckOf(i),rev=Core.incRevOf(i),calls=Core.callsOf(i.id),st="";
  st+=fuStep("Sent","ok","Sent",fuWhen(i.start)+" · in-app alert, SMS and voice message (simulated, nothing real is sent)");
- var sid=FinSightVoice.of(i),vm=sid?FinSightVoice.text(sid,i.pid.replace("PD-",""),"en"):"";
- if(vm)st+=fuStep("Voice message","ok","Sent",fuWhen(i.start)+" · the farmer hears this and reads the same words as text: \u201c"+vm+"\u201d");
+ var fm=FinSightVoice.msg(i,Core.evalPond(i.pid),p),fnum=i.pid.replace("PD-",""),qr=FinSightVoice.quiet(i,Core.evalPond(i.pid),p);
+ if(fm)st+=fuStep("Voice message","ok","Sent",fuWhen(i.start)+" · the farmer reads \u201c"+FinSightVoice.text(fm.id,fnum,"en",fm.loc)+"\u201d and hears \u201c"+FinSightVoice.voice(fm.id,fnum,"en",fm.loc)+"\u201d");
+ else if(qr)st+=fuStep("Voice message","no","Not sent","the farmer is not messaged: "+qr);
  st+=ph?(rc?fuStep("Delivered","ok","Delivered","reached the farmer's phone "+fuWhen(rc.at)):fuStep("Delivered","no",Core.offline()?"Pending delivery":"Delivering","the farmer's phone has no signal, so the alert has not arrived"))
   :fuStep("Delivered","no","Not tracked","delivery is only tracked for the two ponds on the pilot phone");
  st+=ph?(h?fuStep("Played","ok","Played","played on the phone "+h.n+(h.n===1?" time":" times")+", last "+fuWhen(h.at)+". Playing is not an acknowledgement"):fuStep("Played","no","Not played yet","no play reported by the phone")):fuStep("Played","no","Not tracked","");
