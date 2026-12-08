@@ -94,7 +94,7 @@
   --rail-line:#E7E9E3;        --hc-rail-line:var(--line-warm);
   --rail-icon:#5D7B5A;        --hc-rail-icon:#456142;
   --rail-on-bg:#33582F; --hc-rail-on-bg:#456142;
-  --rail-on-sh:0 6px 14px rgba(42,74,39,.28),inset 0 1px 0 rgba(255,255,255,.12); --hc-rail-on-sh:none;
+  --rail-on-sh:none; --hc-rail-on-sh:none;
   --logo-bg:#6C8B63;    --hc-logo-bg:var(--brand-sage);
   --logo-fg:#FFFFFF;          --hc-logo-fg:var(--on-solid);
   --logo-sh:0 5px 12px rgba(63,90,55,.22),inset 0 1px 0 rgba(255,255,255,.28); --hc-logo-sh:none;
@@ -328,18 +328,18 @@ h3{font:var(--type-card);color:var(--text);margin:0 0 var(--sp-2)}
 .app{display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);min-height:100vh;transition:grid-template-columns var(--dur-rail) var(--ease-std)}
 .app.rail-open{--rail-w:240px}
 .main-col{min-width:0}
-.rail{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--rail-bg);border-right:var(--bw) solid var(--rail-line);display:flex;flex-direction:column;align-items:stretch;padding:var(--sp-6) var(--sp-3) var(--sp-5);z-index:30}
+.rail{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:var(--rail-bg);border-right:var(--bw) solid var(--rail-line);display:flex;flex-direction:column;align-items:stretch;padding:var(--sp-6) var(--sp-3) var(--sp-5);z-index:30}
 .rail .logo-tile{display:flex;align-items:center;justify-content:center;gap:var(--sp-3);height:3.5rem;margin:0;text-decoration:none;color:var(--heading);font:var(--type-card)}
 .rail.open .logo-tile{justify-content:flex-start}
 .logo-mark{width:3.375rem;height:3.5rem;border-radius:var(--r-card);background:var(--logo-bg);color:var(--logo-fg);box-shadow:var(--logo-sh);display:grid;place-items:center;flex:none}
 .logo-name{display:none}
-.rail-logo{--logo-w:2.75rem;display:flex;align-items:center;flex:none;gap:var(--sp-3);width:100%;height:3.5rem;margin-bottom:var(--sp-4);padding:0 0 0 calc((var(--rail-w-c) - 2*var(--sp-3) - var(--logo-w))/2);overflow:hidden;border-radius:var(--r8);text-decoration:none;color:var(--heading)}
+.rail-logo{--logo-w:2.75rem;display:flex;align-items:center;flex:none;gap:var(--sp-3);width:100%;height:3.5rem;margin-bottom:var(--sp-4);padding:0 0 0 calc((var(--rail-w-c) - var(--bw) - 2*var(--sp-3) - var(--logo-w))/2);overflow:hidden;border-radius:var(--r8);text-decoration:none;color:var(--heading)}
 .rail-logo img{display:block;flex:none;width:var(--logo-w);height:auto}
 .rail-logo .rl-text{display:block;max-width:0;overflow:hidden;opacity:0;transform:translateX(calc(-1*var(--sp-2)));white-space:nowrap;font:var(--type-section);letter-spacing:var(--ls-section);color:var(--heading);transition:opacity var(--dur-fast) var(--ease-std),transform var(--dur-fast) var(--ease-std),max-width var(--dur-rail) var(--ease-std)}
 .rail.open .rail-logo .rl-text{max-width:10rem;opacity:1;transform:none;transition-delay:80ms,80ms,0s}
 [data-theme="dark"] .rail-logo img{background:var(--brand-ivory);padding:var(--sp-1);box-sizing:border-box;border-radius:var(--r8)}
 .rail-nav{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-2);flex:1 1 auto}
-.rail-item{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-3);--ico:1.625rem;width:100%;height:3.75rem;padding:0 0 0 calc((var(--rail-w-c) - 2*var(--sp-3) - var(--ico))/2);overflow:hidden;border:0;border-radius:var(--r8);background:none;color:var(--rail-icon);text-decoration:none;cursor:pointer;font:var(--type-button);text-align:left;transition:background-color .18s ease-out,color .18s ease-out}
+.rail-item{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-3);--ico:1.625rem;width:100%;height:3.75rem;padding:0 0 0 calc((var(--rail-w-c) - var(--bw) - 2*var(--sp-3) - var(--ico))/2);overflow:hidden;border:0;border-radius:var(--r8);background:none;color:var(--rail-icon);text-decoration:none;cursor:pointer;font:var(--type-button);text-align:left;transition:background-color .18s ease-out,color .18s ease-out}
 .rail-item svg.i{width:1.625rem;height:1.625rem}
 .rail-item:hover{background:var(--rail-hover)}.rail-item:active{background:var(--pressed)}
 .rail-item.on{background:var(--rail-on-bg);color:var(--rail-on-fg);box-shadow:var(--rail-on-sh)}
@@ -928,3 +928,7 @@ input:hover,select:hover,textarea:hover,.seg:hover{border-color:var(--line)}
 .detail .su-card{margin-bottom:0}
 .su-sec{margin:var(--sp-2) 0 calc(var(--sp-2) * -1);color:var(--heading)}
 tbody tr[data-fopen]{cursor:pointer}
+
+/* Rail: scrollbar hidden so icons/tiles centre exactly; no shadows behind icons */
+.rail::-webkit-scrollbar{display:none;width:0;height:0}
+.rail-item,.rail-item.on,.rail-item:hover,.rail-item:focus-visible,.rail-logo,.rail-logo img{box-shadow:none;filter:none}
