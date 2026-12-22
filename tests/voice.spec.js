@@ -17,13 +17,17 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const incIds = (pid) => pg.evaluate((p) => { const o = FinSightCore.openIncs(p); return o.map(i => ({ id: i.id, kind: i.kind, key: i.key, dev: i.dev, role: i.role })); }, pid);
 
   /* ---------- clips ---------- */
-  const V = await Fm().evaluate(() => JSON.parse(JSON.stringify({ ids: Object.keys(FinSightVoice.SCRIPTS).filter(k => FinSightVoice.clipFile(k, "103")) })));
-  const files = V.ids.flatMap(k => [k + "-103", k + "-142"]);
+  const V = await Fm().evaluate(() => JSON.parse(JSON.stringify({ ids: Object.keys(FinSightVoice.SCRIPTS).filter(k => FinSightVoice.clipFile(k, "bn")) })));
+  const files = V.ids.flatMap(k => [k + "-bn", k + "-en"]);
   const stat = await Promise.all(files.map(async f => { const r = await pg.request.get(BASE + "farmer/audio/" + f + ".mp3"); return { f, s: r.status(), n: (await r.body()).length }; }));
-  ok("V1 a bundled Bangla clip is served for every voice message that can fire, for ponds 103 and 142 (" + files.length + " clips)", files.length >= 22 && stat.every(x => x.s === 200 && x.n > 8000), JSON.stringify(stat.filter(x => x.s !== 200 || x.n <= 8000)));
+  ok("V1 a recording is served in Bangla and English for every voice message that can fire (" + files.length + " clips)", files.length === 34 && stat.every(x => x.s === 200 && x.n > 8000), JSON.stringify(stat.filter(x => x.s !== 200 || x.n <= 8000)));
   const man = JSON.parse(await (await pg.request.get(BASE + "farmer/audio/manifest.json")).text());
-  ok("V1 manifest says the voice is a synthetic draft needing native recording", /synthetic draft/i.test(man.voice) && /native/i.test(man.voice), man.voice);
-  ok("V1 the device-offline clip says the table wording (no new reading, look from the bank, call us)", man.clips["dev_off-103.mp3"].text === "একশো তিন নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।", man.clips["dev_off-103.mp3"].text);
+  ok("V1 the manifest lists exactly these clips and says they are supplied recordings with the review still open", Object.keys(man.clips).sort().join() === files.map(f => f + ".mp3").sort().join() && /supplied/i.test(man.voice) && /review still open/i.test(man.voice), man.voice);
+  const scr0 = await Fm().evaluate(() => FinSightVoice.SCRIPTS);
+  ok("V1 every clip is listed with the current voice wording of its row", Object.entries(man.clips).every(([f, c]) => { const m = f.match(/^(.*)-(bn|en)\.mp3$/); return c.text === scr0[m[1]][m[2] === "bn" ? "vbn" : "ven"]; }));
+  const sw = await (await pg.request.get(BASE + "farmer/sw.js")).text();
+  ok("V1 the offline cache lists exactly the clips that exist (one missing file would stop the whole cache)", JSON.parse(sw.match(/var FILES = (\[.*?\]);/)[1]).sort().join() === files.map(f => "audio/" + f + ".mp3").sort().join());
+  ok("V1 the device-offline clip says the table wording (no new reading, look from the bank, call us)", man.clips["dev_off-bn.mp3"].text === "নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।", man.clips["dev_off-bn.mp3"].text);
   const scr = await Fm().evaluate(() => FinSightVoice.SCRIPTS);
   const rowsAll = Object.entries(scr).filter(([k]) => k !== "phone_off");
   ok("V1 table: 31 rows (21 water rows, 9 situation rows, phone offline), each with severity, text and voice in both languages", Object.keys(scr).length === 31 && Object.values(scr).every(x => ["urgent", "warn", "info", "closed"].includes(x.sev) && x.en && x.bn && x.ven && x.vbn));
@@ -69,7 +73,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
 
   /* ---------- tapping plays the clip; replay; Played is not Acknowledged or Resolved ---------- */
   const urgent = ord[0];
-  ok("V3 the critical-oxygen clip for PD-103 is bundled", /^audio\/do_crit(_aer)?-103\.mp3$/.test(urgent.file), urgent.file);
+  ok("V3 the critical-oxygen recording plays in the app language (English here)", /^audio\/do_crit(_aer)?-en\.mp3$/.test(urgent.file), urgent.file);
   await pg.waitForTimeout(600);
   await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, urgent.id);
   await settle(1800);
@@ -172,6 +176,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   const banner = await Fm().evaluate(() => { const n = document.querySelector("#main .netbar"); return n ? n.innerText : null; });
   ok("V7 the farmer app says there is no signal", banner && /No signal/.test(banner), String(banner));
   await pg.evaluate(() => FinSightCore.setOffline(false)); await settle(1200);
+  ok("V7 the No signal player goes away with the signal back", await Fm().evaluate(() => !document.querySelector('#main .vplay[data-vplay="phone_off"]')));
   const fv2 = await vlist();
   ok("V7 when the phone is back online the alert arrives (delivered, voice card appears)", fv2.some(x => x.c === "urgent" && x.key === "do"), JSON.stringify(fv2));
   await pg.evaluate(() => { frames[0].location.hash = "#/pond/PD-103"; }); await settle(900);
@@ -193,7 +198,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   /* ---------- farmer offline AFTER receiving: replay still works; the play reaches admin only when back online ---------- */
   await pg.waitForTimeout(700);
   const dl = await Fm().evaluate(() => Object.keys(FS21.voice.AUD.blobs));
-  ok("V8 the clip was loaded onto the phone while it was online", dl.some(x => /audio\/do_crit(_aer)?-103\.mp3/.test(x)), JSON.stringify(dl));
+  ok("V8 the clip was loaded onto the phone while it was online, in both languages", ["bn", "en"].every(l => dl.some(x => new RegExp("audio/do_crit(_aer)?-" + l + "\\.mp3").test(x)) && dl.includes("audio/phone_off-" + l + ".mp3")), JSON.stringify(dl));
   await pg.evaluate(() => FinSightCore.setOffline(true)); await settle(700);
   const offList = await vlist();
   ok("V8 an alert already on the phone stays visible with no signal", offList.some(x => x.c === "urgent" && x.key === "do"));
@@ -201,6 +206,14 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await Fm().evaluate((id) => { document.querySelector('#main .vplay[data-vplay="' + id + '"]').click(); }, offId); await settle(1800);
   const offH = await Fm().evaluate((id) => ({ h: FinSightCore.heardOf(id), via: FS21.voice.AUD.last }), offId);
   ok("V8 replay works with no signal, from the bundled clip", offH.h && offH.h.n === 1 && offH.via.via === "bundled", JSON.stringify(offH));
+  /* the phone's own no-signal message, and the other language */
+  for (const lg of ["bn", "en"]) {
+    await Fm().evaluate((l) => { FS21.voice.stop(); FS21.set({ lang: l }); FS21.render(); document.querySelector('#main .netbar .vplay[data-vplay="phone_off"]').click(); }, lg); await settle(1600);
+    const nt = await Fm().evaluate(() => { const a = FS21.voice.AUD; return { last: a.last, st: a.st, t: a.el && a.el.currentTime, d: a.el && a.el.duration, want: a.durs["audio/phone_off-" + document.documentElement.lang + ".mp3"], heard: FinSightCore.heardOf("phone_off") }; });
+    ok("V8 the No signal bar plays its own recording with no signal (" + lg + ") and records nothing", nt.last.id === "phone_off" && nt.last.via === "bundled" && nt.st === "playing" && nt.t > 0 && Math.abs(nt.d - nt.want) < 0.2 && !nt.heard, JSON.stringify(nt));
+  }
+  const bnFile = await Fm().evaluate((id) => { FS21.set({ lang: "bn" }); FS21.render(); const x = FS21.voice.list().find(v => v.i.id === id), f = FS21.voice.clipFile(x.i); FS21.set({ lang: "en" }); FS21.render(); return f; }, offId);
+  ok("V8 the same alert plays the Bangla recording when the app is in Bangla", /^audio\/do_crit(_aer)?-bn\.mp3$/.test(bnFile), bnFile);
   ok("V8 a play with no signal is queued on the phone (not yet reported)", offH.h && offH.h.synced === false);
   await pg.evaluate(() => { frames[0].location.hash = "#/pond/PD-103"; }); await settle(900);
   const offAdmin = await A().evaluate(() => { const f = [...document.querySelectorAll("#drawer .fu")].find(x => /-DO-/.test(x.dataset.fu)); return f ? Object.fromEntries([...f.querySelectorAll(".fu-s")].map(s => [s.querySelector(".fu-k").textContent, s.querySelector(".chip").textContent])) : null; });
@@ -217,7 +230,7 @@ function ok(name, cond, detail) { (cond ? passes : fails).push(name + (cond ? ""
   await pg.evaluate(() => { FinSightCore.resetAll(); FinSightCore.jumpTo(840); FinSightCore.scenario("PD-103", "offline", "*"); FinSightCore.advance(45); }); await settle(900);
   const dv = await vlist();
   const off = dv.find(x => x.kind === "device" && x.dev === "offline");
-  ok("V9 all devices silent (no urgent alert open) give a warning voice card with the no-reading clip", off && off.c === "care" && off.file === "audio/dev_off-103.mp3", JSON.stringify(dv));
+  ok("V9 all devices silent (no urgent alert open) give a warning voice card with the no-reading clip", off && off.c === "care" && off.file === "audio/dev_off-en.mp3", JSON.stringify(dv));
   await Fm().evaluate(() => { FS21.set({ lang: "bn" }); }); await settle();
   const txt = await Fm().evaluate(() => document.querySelector("#main .vcard.care .vsay").textContent);
   ok("V9 the card shows the same Bangla words as a transcript", /১০৩ নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। মাছ অস্বাভাবিক আচরণ করলে আমাদের কল করুন।/.test(txt), txt);

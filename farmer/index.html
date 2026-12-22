@@ -572,6 +572,10 @@ svg[data-im].im-loaded>*{visibility:hidden}
 .vstat{display:grid;gap:2px}
 
 .netbar{display:flex;gap:var(--sp-2);align-items:flex-start;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-met);background:var(--off-bg);color:var(--off-fg);border:var(--bw) dashed var(--off);font-size:var(--fs-14);line-height:var(--lh-14);margin-bottom:var(--sp-3)}
+.netbar{--vc:var(--primary)}
+.netbar>div{flex:1;min-width:0}
+.netbar .vplayer{margin-top:var(--sp-3)}
+.netbar .vtime{color:inherit}
 .netbar b{display:block}
 .pend{font-size:var(--fs-14);line-height:var(--lh-14);color:var(--text-2)}
 </style>
@@ -801,20 +805,23 @@ function viewHome(){var list=sortedEvals();
  return netbar()+voiceSection()+inboxStrip()+'<div class="home-h"><h1 id="h1" class="page-title" tabindex="-1">'+L("আমার পুকুর","My ponds")+'</h1><span class="count" aria-label="'+esc(L("মোট পুকুর","Total ponds")+" "+N(list.length))+'">('+N(list.length)+')</span></div><ul class="list">'+list.map(pondCard).join("")+'</ul>'}
 /* ---------- voice alerts (V2 preview) ----------
    Urgent = critical water alert or a monitoring device that stopped reporting. Take note = warning-level water alert (soft tone, no clip).
-   The spoken clips are SYNTHETIC draft recordings (eSpeak NG, Bangla) in /farmer/audio and need replacing by a native recording after wording review.
+   The spoken clips are the supplied recordings in /farmer/audio (tools/import_voices.py), Bangla and English: the player follows the app language.
    Playing a clip is recorded as "played" only. It never marks an alert seen, acknowledged or resolved. */
 var AUD={blobs:{},loading:{},durs:{},id:null,st:"idle",base:0,t0:0,dur:0,lead:0,run:0,mode:"",tk:null,last:null,ctx:null,unlocked:false,timer:null,el:null,lastTone:null},ARR={},booted=false;
 function bn_(x){return String(x).replace(/[0-9]/g,function(d){return "০১২৩৪৫৬৭৮৯".charAt(+d)})}
 /* which farmer message an incident sends (core/voice-scripts.js): null for admin-only situations such as battery, one silent device, tamper or a probe check */
-function vmsg(inc){var p=P.filter(function(x){return x.id===inc.pid})[0];return FinSightVoice.msg(inc,EVAL[inc.pid],p)}
+/* the phone's own "no signal" message: it belongs to no pond and no incident, so playing it records nothing */
+var NOTE={i:{id:"phone_off",note:true},c:"info"};
+function vmsg(inc){if(inc.note)return {id:inc.id,sev:"info",loc:null};var p=P.filter(function(x){return x.id===inc.pid})[0];return FinSightVoice.msg(inc,EVAL[inc.pid],p)}
 function vclass(inc){var m=vmsg(inc);return m?FinSightVoice.sevClass(m.sev):null}
 function vsid(inc){var m=vmsg(inc);return m?m.id:null}
-function vnum(inc){return inc.pid.replace("PD-","")}
+function vnum(inc){return (inc.pid||"").replace("PD-","")}
 /* the words come from core/voice-scripts.js, the same table the admin and the clip generator use. The card shows the short TEXT, the player speaks the VOICE wording. */
-function clipFile(inc){var m=vmsg(inc);return m?FinSightVoice.clipFile(m.id,vnum(inc),m.loc):null}
+function clipFile(inc,lg){var m=vmsg(inc);return m?FinSightVoice.clipFile(m.id,lg||lang):null}
 function clipBn(inc){var m=vmsg(inc);return m?FinSightVoice.text(m.id,vnum(inc),"bn",m.loc):""}
 function clipEn(inc){var m=vmsg(inc);return m?FinSightVoice.text(m.id,vnum(inc),"en",m.loc):""}
-function spokenBn(inc){var m=vmsg(inc);return m?FinSightVoice.voice(m.id,vnum(inc),"bn",m.loc):""}
+function spokenBn(inc){return spoken(inc,"bn")}
+function spoken(inc,lg){var m=vmsg(inc);return m?FinSightVoice.voice(m.id,vnum(inc),lg||lang,m.loc):""}
 /* the phone: what has reached it. While online every alert on this phone is delivered; while offline new alerts stay pending (admin shows "Pending delivery") */
 function phoneSync(){var all=[];P.forEach(function(p){all=all.concat(EVAL[p.id].open)});Core.deliver(all);
  P.forEach(function(p){var e=EVAL[p.id];e.pending=[];if(!Core.offline())return;
@@ -838,13 +845,14 @@ function tone(c){var C=window.AudioContext||window.webkitAudioContext;if(!C)retu
 function unlockAudio(){AUD.unlocked=true}
 document.addEventListener("pointerdown",unlockAudio,true);document.addEventListener("keydown",unlockAudio,true);
 /* the clip is bundled with the app: it is loaded into memory while the phone is online and then plays without any connection */
-function preloadClips(){if(Core.offline())return;
- P.forEach(function(p){EVAL[p.id].open.forEach(function(i){var f=vclass(i)&&clipFile(i);if(!f||AUD.blobs[f]||AUD.loading[f])return;AUD.loading[f]=1;
+function preloadClips(){if(Core.offline())return;if(AUD.id===NOTE.i.id)stopVoice();
+ var need=[NOTE.i];P.forEach(function(p){EVAL[p.id].open.forEach(function(i){if(vclass(i))need.push(i)})});
+ need.forEach(function(i){["bn","en"].forEach(function(lg){var f=clipFile(i,lg);if(!f||AUD.blobs[f]||AUD.loading[f])return;AUD.loading[f]=1;
   fetch(f).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b){var u=URL.createObjectURL(b),m=new Audio();m.preload="metadata";m.onloadedmetadata=function(){if(isFinite(m.duration))AUD.durs[f]=m.duration};m.src=u;AUD.blobs[f]=u}}).catch(function(){}).then(function(){AUD.loading[f]=0})})})}
-/* one message = a short tone, then the Bangla clip (or the phone's own Bangla voice). Progress is the time since the tone began; it shows
+/* one message = a short tone, then the recording in the app language (or the phone's own voice). Progress is the time since the tone began; it shows
    the real clip length once the phone knows it. Pause keeps the place for a recorded clip; the phone's own voice cannot resume, so it starts again. */
 function tonePart(c){return c==="urgent"?.85:.75}
-function voiceDur(x){var f=clipFile(x.i);return tonePart(x.c)+((f&&AUD.durs[f])||Math.max(5,spokenBn(x.i).length/10))}
+function voiceDur(x){var f=clipFile(x.i);return tonePart(x.c)+((f&&AUD.durs[f])||Math.max(5,spoken(x.i).length/10))}
 function posNow(){return AUD.st==="playing"?Math.min(AUD.dur,AUD.base+(performance.now()-AUD.t0)/1000):AUD.base}
 function paintPlayer(){document.querySelectorAll(".vplayer").forEach(function(el){var id=el.dataset.wid,act=AUD.id===id,tot=act?AUD.dur:+el.dataset.dur,pos=act?posNow():0,t=el.querySelector(".vtime");
  el.style.setProperty("--p",(tot?Math.min(100,pos/tot*100):0).toFixed(1)+"%");if(t)t.textContent=fmtT(pos)+" / "+fmtT(tot)})}
@@ -852,12 +860,12 @@ function stopTick(){clearInterval(AUD.tk);AUD.tk=null}
 function startTick(){stopTick();AUD.tk=setInterval(function(){if(AUD.st==="playing"&&posNow()>=AUD.dur+4)finishVoice();else paintPlayer()},200)}
 function finishVoice(){stopTick();clearTimeout(AUD.timer);AUD.el=null;AUD.id=null;AUD.st="idle";AUD.base=0;AUD.mode="";render()}
 function stopVoice(){AUD.run++;clearTimeout(AUD.timer);stopTick();if(AUD.el){try{AUD.el.pause()}catch(e){}AUD.el=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}AUD.id=null;AUD.st="idle";AUD.base=0;AUD.mode=""}
-function playedNow(inc){Core.markHeard(inc.id,inc.pid);render()}
+function playedNow(inc){if(!inc.note)Core.markHeard(inc.id,inc.pid);render()}
 function speak(inc,run){var ok=false;AUD.mode="speech";
- try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(spokenBn(inc));u.lang="bn-BD";
-  var vs=speechSynthesis.getVoices().filter(function(v){return /^bn/i.test(v.lang)});if(vs.length)u.voice=vs[0];
+ try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(spoken(inc)),re=lang==="bn"?/^bn/i:/^en/i;u.lang=lang==="bn"?"bn-BD":"en-US";
+  var vs=speechSynthesis.getVoices().filter(function(v){return re.test(v.lang)});if(vs.length)u.voice=vs[0];
   u.onstart=function(){if(AUD.run===run)playedNow(inc)};u.onend=u.onerror=function(){if(AUD.run===run)finishVoice()};AUD.last={id:inc.id,via:"speech"};speechSynthesis.speak(u);ok=true}}catch(e){}
- if(!ok){finishVoice();toast(L("এই ফোনে বাংলা কণ্ঠ নেই। নিচের লেখাটি পড়ুন।","This phone has no Bangla voice. Read the written message."))}}
+ if(!ok){finishVoice();toast(L("এই ফোনে বাংলা কণ্ঠ নেই। নিচের লেখাটি পড়ুন।","This phone has no voice for this message. Read the written message."))}}
 function startClip(inc,run){var f=clipFile(inc),src=f&&(AUD.blobs[f]||(Core.offline()?null:f));
  if(!src){speak(inc,run);return}
  var a=new Audio(src);AUD.el=a;AUD.mode="file";AUD.last={id:inc.id,via:AUD.blobs[f]===src?"bundled":"file"};
@@ -872,11 +880,11 @@ function pauseVoice(){if(AUD.st!=="playing")return;AUD.base=posNow();AUD.st="pau
  render()}
 function resumeVoice(x){if(AUD.mode==="file"&&AUD.el){AUD.st="playing";AUD.t0=performance.now();var pr=AUD.el.play();if(pr&&pr.catch)pr.catch(function(){});startTick();render()}else startVoice(x)}
 /* one button: play, pause, play again */
-function playVoice(id){var x=voiceList().filter(function(v){return v.i.id===id})[0];if(!x)return false;unlockAudio();
+function playVoice(id){var x=id===NOTE.i.id?(Core.offline()?NOTE:null):voiceList().filter(function(v){return v.i.id===id})[0];if(!x)return false;unlockAudio();
  if(AUD.id===id&&AUD.st==="playing"){pauseVoice();return true}
  if(AUD.id===id&&AUD.st==="paused"){resumeVoice(x);return true}
  startVoice(x);return true}
-function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+' · '+esc(L("শেষ মাপ পাওয়া গেছে ","last readings received ")+when(SIM.now()))+'</b>'+esc(lang==="bn"?FinSightVoice.SCRIPTS.phone_off.bn:FinSightVoice.SCRIPTS.phone_off.en)+" "+esc(L("মাপ, অবস্থা ও চার্ট ওই সময়েই থেমে আছে।","Readings, status and charts stay frozen at that time."))+'</div></div>':''}
+function netbar(){return Core.offline()?'<div class="netbar" role="status">'+ic("cloudoff","s20")+'<div><b>'+esc(L("সংকেত নেই","No signal"))+' · '+esc(L("শেষ মাপ পাওয়া গেছে ","last readings received ")+when(SIM.now()))+'</b>'+esc(lang==="bn"?FinSightVoice.SCRIPTS.phone_off.bn:FinSightVoice.SCRIPTS.phone_off.en)+" "+esc(L("মাপ, অবস্থা ও চার্ট ওই সময়েই থেমে আছে।","Readings, status and charts stay frozen at that time."))+vplayer(NOTE,false)+'</div></div>':''}
 function fmtT(s){s=Math.max(0,Math.round(s));return N(Math.floor(s/60)+":"+("0"+(s%60)).slice(-2))}
 /* the waveform is a picture of a voice message: bars of different height, the same for the same alert every time (it is not the real audio) */
 var WAVE={};
