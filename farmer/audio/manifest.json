@@ -1,133 +1,175 @@
 {
- "voice": "eSpeak NG bn (synthetic draft, needs native recording and wording review)",
+ "voice": "Supplied voice recordings, Bangla and English, no pond name (Bangla and fisheries review still open)",
  "clips": {
-  "do_warn-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানিতে অক্সিজেন কম। পাড় থেকে একটু দেখুন। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
-   "seconds": 13.7
+  "do_warn-bn.mp3": {
+   "text": "পানিতে অক্সিজেন কম। পাড় থেকে একটু দেখুন। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
+   "seconds": 7.5,
+   "source": "bengali 1.wav"
   },
-  "do_warn-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানিতে অক্সিজেন কম। পাড় থেকে একটু দেখুন। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
-   "seconds": 14.1
+  "do_warn-en.mp3": {
+   "text": "Oxygen is low. Look from the bank. Are the fish coming up and gasping? If they are, call us.",
+   "seconds": 6.2,
+   "source": "english 1.wav"
   },
-  "do_crit_aer-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানিতে অক্সিজেন খুব কম। এয়ারেটর এখনই চালু করুন। চালু করতে না পারলে আমাদের কল করুন।",
-   "seconds": 12.0
+  "do_crit_aer-bn.mp3": {
+   "text": "পানিতে অক্সিজেন খুব কম। এয়ারেটর এখনই চালু করুন। চালু করতে না পারলে আমাদের কল করুন।",
+   "seconds": 6.5,
+   "source": "bengali 2.wav"
   },
-  "do_crit_aer-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানিতে অক্সিজেন খুব কম। এয়ারেটর এখনই চালু করুন। চালু করতে না পারলে আমাদের কল করুন।",
-   "seconds": 12.4
+  "do_crit_aer-en.mp3": {
+   "text": "There’s very little oxygen in the water. Turn on the aerator now. If you can’t start it, call us.",
+   "seconds": 5.8,
+   "source": "english 2.wav"
   },
-  "do_crit-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানিতে অক্সিজেন খুব কম। এখনই আমাদের কল করুন।",
-   "seconds": 7.8
+  "do_crit-bn.mp3": {
+   "text": "পানিতে অক্সিজেন খুব কম। এখনই আমাদের কল করুন।",
+   "seconds": 3.8,
+   "source": "benagli 3.wav"
   },
-  "do_crit-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানিতে অক্সিজেন খুব কম। এখনই আমাদের কল করুন।",
-   "seconds": 8.2
+  "do_crit-en.mp3": {
+   "text": "There’s very little oxygen in the water. Call us now.",
+   "seconds": 3.1,
+   "source": "english 3.wav"
   },
-  "ph_low_warn-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানির পি-এইচ কম পাওয়া গেছে। পাড় থেকে মাছগুলো দেখুন। চলাফেরা অন্য রকম লাগলে আমাদের কল করুন।",
-   "seconds": 12.5
+  "heat_do-bn.mp3": {
+   "text": "অক্সিজেন খুব কম। পানিও গরম। এখনই আমাদের কল করুন।",
+   "seconds": 4.5,
+   "source": "bangali 4.wav"
   },
-  "ph_low_warn-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানির পি-এইচ কম পাওয়া গেছে। পাড় থেকে মাছগুলো দেখুন। চলাফেরা অন্য রকম লাগলে আমাদের কল করুন।",
-   "seconds": 12.8
+  "heat_do-en.mp3": {
+   "text": "Oxygen is very low, and the water is hot. Call us now.",
+   "seconds": 4.0,
+   "source": "english 4.wav"
   },
-  "ph_low_crit-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানির পি-এইচ খুব কম। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পুকুরে চুন দেবেন না।",
-   "seconds": 11.2
+  "do_better-bn.mp3": {
+   "text": "অক্সিজেন আগের চেয়ে বেড়েছে। মাছগুলোর দিকে নজর রাখুন। হাঁসফাঁস করলে আমাদের কল করুন।",
+   "seconds": 6.0,
+   "source": "bengali 5.wav"
   },
-  "ph_low_crit-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানির পি-এইচ খুব কম। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পুকুরে চুন দেবেন না।",
-   "seconds": 11.6
+  "do_better-en.mp3": {
+   "text": "Oxygen has risen since the last alert. Keep an eye on the fish. Call us if they’re gasping.",
+   "seconds": 5.1,
+   "source": "english 5.wav"
   },
-  "ph_high_warn-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানির পি-এইচ বেশি পাওয়া গেছে। আজ পুকুরে চুন দিয়ে থাকলে আমাদের জানান।",
-   "seconds": 9.2
+  "ph_low_warn-bn.mp3": {
+   "text": "পানির পি-এইচ কম পাওয়া গেছে। পাড় থেকে মাছগুলো দেখুন। চলাফেরা অন্য রকম লাগলে আমাদের কল করুন।",
+   "seconds": 6.3,
+   "source": "bengali 6.wav"
   },
-  "ph_high_warn-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানির পি-এইচ বেশি পাওয়া গেছে। আজ পুকুরে চুন দিয়ে থাকলে আমাদের জানান।",
-   "seconds": 9.6
+  "ph_low_warn-en.mp3": {
+   "text": "The water’s pH is low. Look at the fish from the bank. Call us if they’re behaving differently.",
+   "seconds": 5.6,
+   "source": "english 6.wav"
   },
-  "ph_high_crit-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানির পি-এইচ খুব বেশি। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পানিতে কোনো রাসায়নিক দেবেন না।",
-   "seconds": 12.2
+  "ph_low_crit-bn.mp3": {
+   "text": "পানির পি-এইচ খুব কম। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পুকুরে চুন দেবেন না।",
+   "seconds": 6.0,
+   "source": "bengali 7.wav"
   },
-  "ph_high_crit-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানির পি-এইচ খুব বেশি। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পানিতে কোনো রাসায়নিক দেবেন না।",
-   "seconds": 12.6
+  "ph_low_crit-en.mp3": {
+   "text": "The water’s pH is very low. Call us now. Wait for advice before adding lime.",
+   "seconds": 5.5,
+   "source": "english 7.wav"
   },
-  "t_low_warn-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানি স্বাভাবিকের চেয়ে ঠান্ডা। মাছ কেমন চলাফেরা করছে দেখুন। অন্য রকম লাগলে আমাদের কল করুন।",
-   "seconds": 12.3
+  "ph_high_warn-bn.mp3": {
+   "text": "পানির পি-এইচ বেশি পাওয়া গেছে। আজ পুকুরে চুন দিয়ে থাকলে আমাদের জানান।",
+   "seconds": 4.6,
+   "source": "bengali 8.wav"
   },
-  "t_low_warn-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানি স্বাভাবিকের চেয়ে ঠান্ডা। মাছ কেমন চলাফেরা করছে দেখুন। অন্য রকম লাগলে আমাদের কল করুন।",
-   "seconds": 12.7
+  "ph_high_warn-en.mp3": {
+   "text": "The water’s pH is high. If lime was added to the pond today, let us know.",
+   "seconds": 5.0,
+   "source": "english 8.wav"
   },
-  "t_low_crit-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানি খুব ঠান্ডা হয়ে গেছে। এখনই আমাদের কল করুন।",
-   "seconds": 7.7
+  "ph_high_crit-bn.mp3": {
+   "text": "পানির পি-এইচ খুব বেশি। এখনই আমাদের কল করুন। পরামর্শ ছাড়া পানিতে কোনো রাসায়নিক দেবেন না।",
+   "seconds": 6.4,
+   "source": "bengali 9.wav"
   },
-  "t_low_crit-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানি খুব ঠান্ডা হয়ে গেছে। এখনই আমাদের কল করুন।",
-   "seconds": 8.0
+  "ph_high_crit-en.mp3": {
+   "text": "The water’s pH is very high. Call us now. Wait for advice before putting any chemicals in the water.",
+   "seconds": 6.2,
+   "source": "english 9.wav"
   },
-  "t_high_warn-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। পানি স্বাভাবিকের চেয়ে গরম। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
-   "seconds": 11.5
+  "t_low_warn-bn.mp3": {
+   "text": "পানি স্বাভাবিকের চেয়ে ঠান্ডা। মাছ কেমন চলাফেরা করছে দেখুন। অন্য রকম লাগলে আমাদের কল করুন।",
+   "seconds": 7.5,
+   "source": "bengali 10.wav"
   },
-  "t_high_warn-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। পানি স্বাভাবিকের চেয়ে গরম। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
-   "seconds": 11.8
+  "t_low_warn-en.mp3": {
+   "text": "The water is colder than usual. Watch the fish. Call us if they’re behaving differently.",
+   "seconds": 5.4,
+   "source": "english 10.wav"
   },
-  "t_high_crit-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। এই মাছের জন্য পানি খুব গরম হয়ে গেছে। এখনই আমাদের কল করুন।",
-   "seconds": 8.9
+  "t_low_crit-bn.mp3": {
+   "text": "পানি খুব ঠান্ডা হয়ে গেছে। এখনই আমাদের কল করুন।",
+   "seconds": 4.3,
+   "source": "bengali 11.wav"
   },
-  "t_high_crit-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। এই মাছের জন্য পানি খুব গরম হয়ে গেছে। এখনই আমাদের কল করুন।",
-   "seconds": 9.3
+  "t_low_crit-en.mp3": {
+   "text": "The pond water is very cold. Call us now.",
+   "seconds": 3.1,
+   "source": "english 11.wav"
   },
-  "heat_do-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। অক্সিজেন খুব কম। পানিও গরম। এখনই আমাদের কল করুন।",
-   "seconds": 8.8
+  "t_high_warn-bn.mp3": {
+   "text": "পানি স্বাভাবিকের চেয়ে গরম। মাছ কি ওপরে উঠে হাঁসফাঁস করছে? করলে আমাদের কল করুন।",
+   "seconds": 6.9,
+   "source": "bengali 12.wav"
   },
-  "heat_do-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। অক্সিজেন খুব কম। পানিও গরম। এখনই আমাদের কল করুন।",
-   "seconds": 9.2
+  "t_high_warn-en.mp3": {
+   "text": "The water is warmer than usual. Are fish coming up and gasping? If they are, call us.",
+   "seconds": 5.9,
+   "source": "english 12.wav"
   },
-  "off_urgent_do-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। শেষবার যখন মাপা হয়েছিল, তখন অক্সিজেন খুব কম ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
-   "seconds": 13.4
+  "t_high_crit-bn.mp3": {
+   "text": "এই মাছের জন্য পানি খুব গরম হয়ে গেছে। এখনই আমাদের কল করুন।",
+   "seconds": 5.3,
+   "source": "bengali 13.wav"
   },
-  "off_urgent_do-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। শেষবার যখন মাপা হয়েছিল, তখন অক্সিজেন খুব কম ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
-   "seconds": 13.7
+  "t_high_crit-en.mp3": {
+   "text": "The water is much too warm for these fish. Call us now.",
+   "seconds": 3.7,
+   "source": "english 13.wav"
   },
-  "off_urgent-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। শেষবার যখন মাপা হয়েছিল, তখন পানির গুরুতর সমস্যা ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
-   "seconds": 13.8
+  "off_urgent_do-bn.mp3": {
+   "text": "শেষবার যখন মাপা হয়েছিল, তখন অক্সিজেন খুব কম ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
+   "seconds": 8.5,
+   "source": "bengali 14.wav"
   },
-  "off_urgent-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। শেষবার যখন মাপা হয়েছিল, তখন পানির গুরুতর সমস্যা ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
-   "seconds": 14.2
+  "off_urgent_do-en.mp3": {
+   "text": "The last reading showed very low oxygen. We don’t have a new reading. Call us now.",
+   "seconds": 5.7,
+   "source": "english 14.wav"
   },
-  "dev_off-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।",
-   "seconds": 12.0
+  "off_urgent-bn.mp3": {
+   "text": "শেষবার যখন মাপা হয়েছিল, তখন পানির গুরুতর সমস্যা ছিল। এখন নতুন খবর নেই। এখনই আমাদের কল করুন।",
+   "seconds": 9.1,
+   "source": "bengali 15.wav"
   },
-  "dev_off-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।",
-   "seconds": 12.4
+  "off_urgent-en.mp3": {
+   "text": "The last reading showed a serious water problem. We don’t have a new reading. Call us now.",
+   "seconds": 6.0,
+   "source": "english 15.wav"
   },
-  "do_better-103.mp3": {
-   "text": "একশো তিন নম্বর পুকুর। অক্সিজেন আগের চেয়ে বেড়েছে। মাছগুলোর দিকে নজর রাখুন। হাঁসফাঁস করলে আমাদের কল করুন।",
-   "seconds": 11.4
+  "dev_off-bn.mp3": {
+   "text": "নতুন মাপ পাওয়া যাচ্ছে না। পাড় থেকে মাছগুলো দেখুন। অস্বাভাবিক কিছু দেখলে আমাদের কল করুন।",
+   "seconds": 7.3,
+   "source": "bengali 16.wav"
   },
-  "do_better-142.mp3": {
-   "text": "একশো বিয়াল্লিশ নম্বর পুকুর। অক্সিজেন আগের চেয়ে বেড়েছে। মাছগুলোর দিকে নজর রাখুন। হাঁসফাঁস করলে আমাদের কল করুন।",
-   "seconds": 11.7
+  "dev_off-en.mp3": {
+   "text": "We haven’t had a new reading. Look at the fish from the bank. Call us if anything seems unusual.",
+   "seconds": 6.7,
+   "source": "english 16.wav"
+  },
+  "phone_off-bn.mp3": {
+   "text": "আপনার ফোনে ইন্টারনেট নেই। এই ফোনে আগে আসা বার্তা শুনতে পারবেন। সংযোগ ফিরলে নতুন মাপ দেখা যাবে।",
+   "seconds": 6.5,
+   "source": "bengali 17.wav"
+  },
+  "phone_off-en.mp3": {
+   "text": "Your phone is offline. You can listen to alerts already on this phone. New readings will appear when your connection returns.",
+   "seconds": 6.7,
+   "source": "english 17.wav"
   }
  }
 }

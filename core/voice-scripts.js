@@ -167,7 +167,6 @@
       vbn: "আপনার ফোনে ইন্টারনেট নেই। এই ফোনে আগে আসা বার্তা শুনতে পারবেন। সংযোগ ফিরলে নতুন মাপ দেখা যাবে।" }
   };
   /* ponds that have a recorded clip bundled with the app. Others fall back to the phone's own Bangla voice, else the text alone. */
-  var CLIP_PONDS = ["103", "142"];
   function bnNum(x) { return String(x).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯".charAt(+d); }); }
 
   /* where a single device sits: [bangla, english] */
@@ -252,8 +251,8 @@
   }
   function text(id, num, lang, loc) { return build("", id, num, lang, loc); }
   function voice(id, num, lang, loc) { return build("v", id, num, lang, loc); }
-  /* a recorded draft clip exists only for the pond-wide wording (no place in front) of a row the app can send */
-  function clipFile(id, num, loc) { return S[id] && !S[id].noPond && !loc && CLIP_PONDS.indexOf(String(num)) >= 0 && S[id].trigger ? "audio/" + id + "-" + num + ".mp3" : null; }
-  var V = { SCRIPTS: S, CLIP_PONDS: CLIP_PONDS, SIDE: SIDE, pick: pick, msg: msg, of: of, quiet: quiet, sevClass: sevClass, text: text, voice: voice, clipFile: clipFile, bnNum: bnNum };
+  /* the recording of a row, in the app language. It has no pond name or place, so one clip serves every pond (the card shows both). Only rows the app can send are recorded. */
+  function clipFile(id, lang) { return S[id] && S[id].trigger ? "audio/" + id + "-" + (lang === "en" ? "en" : "bn") + ".mp3" : null; }
+  var V = { SCRIPTS: S, SIDE: SIDE, pick: pick, msg: msg, of: of, quiet: quiet, sevClass: sevClass, text: text, voice: voice, clipFile: clipFile, bnNum: bnNum };
   if (typeof module !== "undefined" && module.exports) module.exports = V; else g.FinSightVoice = V;
 })(typeof window !== "undefined" ? window : this);
